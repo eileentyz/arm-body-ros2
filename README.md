@@ -35,6 +35,7 @@ Full setup, commands and joint reference: **[docs/RUN_GUIDE.md](docs/RUN_GUIDE.m
 | `arm_body_moveit_config/` | MoveIt 2 configuration: mock demo and MoveIt on Gazebo ([README](arm_body_moveit_config/README.md)) |
 | `arm_motion_demos/` | Gesture demos (wave, dual-arm, 67 dance) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
 | `arm_motion_player/` | One-command menu (`./run.sh`): starts Gazebo + MoveIt, single-joint demos, live keyboard control, the motion library ([README](arm_motion_player/README.md)) |
+| `v2/` | **v2** from Fusion "Body + Arm v8": package `arm_body_v2_description`, see [v2/README.md](v2/README.md) |
 
 ## Key facts
 - 30 links, 14 controllable joints (6 per arm + 1 gripper per arm), 6.82 kg total
