@@ -1,0 +1,111 @@
+# Robot freeze: a stiff "Robot" dance. Every pose turns ONE joint by 90 degrees from the pose
+# before it, then the robot freezes. Often the left arm moves first and the right arm copies it.
+# Every step takes 3 beats, move and freeze together. The move takes 1 beat, but at least 1.75 s:
+# a 90 degree turn needs 1.74 s within the acceleration limits (3 rad/s^2). The freeze is the
+# rest of the 3 beats, which is between 1 and 2 beats (1.4 at the default tempo).
+# Poses list joint1..joint6 of an arm, in rad. joint1 = -1.57 points the upper arm forward,
+# joint3 = -1.57 bends the elbow to 90 degrees, joint4 = -1.57 turns the forearm out to the side,
+# and joint5 = 1.57 lines the hand up with the forearm (0 = hand at a right angle to it).
+# The same values on both arms mirror them. The grippers stay closed.
+# At the end the robot powers down: wrists back, then the forearms drop, with 1 beat freezes.
+# The wrists go first because a hanging arm with a straight hand would come too near the floor.
+#
+# The arms stay at least 10 cm apart, each on its own side (test_motions.py checks it, and that
+# only one joint moves at a time).
+name: robot_freeze
+title: Robot freeze
+description: Stiff right-angle poses, one joint at a time with a freeze after each.
+
+parameters:
+  repetitions: {type: int, default: 1, min: 1, max: 10,
+                help: times the shoulder and forearm part is repeated}
+  tempo: {type: float, default: 54.0, min: 20.0, max: 60.0, unit: bpm,
+          help: beats per minute at speed 1.0 (3 beats per move and freeze)}
+
+poses:
+  # switching on: elbows, then wrists
+  left_elbow:
+    left_arm: [0.0, 0.0, -1.57, 0.0, 0.0, 0.0]
+  right_elbow:
+    left_arm: [0.0, 0.0, -1.57, 0.0, 0.0, 0.0]
+    right_arm: [0.0, 0.0, -1.57, 0.0, 0.0, 0.0]
+  left_wrist:
+    left_arm: [0.0, 0.0, -1.57, 0.0, 1.57, 0.0]
+    right_arm: [0.0, 0.0, -1.57, 0.0, 0.0, 0.0]
+  forward: {both_arms: [0.0, 0.0, -1.57, 0.0, 1.57, 0.0]}      # both forearms forward
+  # the repeated part starts and ends at `forward`
+  left_up:                                                     # upper arm forward, forearm up
+    left_arm: [-1.57, 0.0, -1.57, 0.0, 1.57, 0.0]
+    right_arm: [0.0, 0.0, -1.57, 0.0, 1.57, 0.0]
+  both_up: {both_arms: [-1.57, 0.0, -1.57, 0.0, 1.57, 0.0]}
+  left_out:                                                    # left forearm out to the side
+    left_arm: [-1.57, 0.0, -1.57, -1.57, 1.57, 0.0]
+    right_arm: [-1.57, 0.0, -1.57, 0.0, 1.57, 0.0]
+  left_out_right_forward:
+    left_arm: [-1.57, 0.0, -1.57, -1.57, 1.57, 0.0]
+    right_arm: [0.0, 0.0, -1.57, 0.0, 1.57, 0.0]
+  # powering down: wrists, then elbows; the last one ends at home
+  left_wrist_back:
+    left_arm: [0.0, 0.0, -1.57, 0.0, 0.0, 0.0]
+    right_arm: [0.0, 0.0, -1.57, 0.0, 1.57, 0.0]
+  left_dropped:
+    right_arm: [0.0, 0.0, -1.57, 0.0, 0.0, 0.0]
+
+steps:
+  - move: left_elbow
+    duration: max(60 / tempo, 1.75)
+    label: left elbow
+  - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+  - move: right_elbow
+    duration: max(60 / tempo, 1.75)
+    label: right elbow copies
+  - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+  - move: left_wrist
+    duration: max(60 / tempo, 1.75)
+    label: left wrist
+  - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+  - move: forward
+    duration: max(60 / tempo, 1.75)
+    label: right wrist copies
+  - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+  - repeat: repetitions
+    steps:
+      - move: left_up
+        duration: max(60 / tempo, 1.75)
+        label: "left shoulder up ({i}/{repetitions})"
+      - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+      - move: both_up
+        duration: max(60 / tempo, 1.75)
+        label: "right shoulder copies ({i}/{repetitions})"
+      - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+      - move: left_out
+        duration: max(60 / tempo, 1.75)
+        label: "left forearm out ({i}/{repetitions})"
+      - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+      - move: left_out_right_forward
+        duration: max(60 / tempo, 1.75)
+        label: "right shoulder down ({i}/{repetitions})"
+      - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+      - move: left_up
+        duration: max(60 / tempo, 1.75)
+        label: "left forearm back up ({i}/{repetitions})"
+      - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+      - move: forward
+        duration: max(60 / tempo, 1.75)
+        label: "left shoulder down ({i}/{repetitions})"
+      - hold: 3 * 60 / tempo - max(60 / tempo, 1.75)
+  - move: left_wrist_back
+    duration: max(60 / tempo, 1.75)
+    label: "power down: left wrist"
+  - hold: 60 / tempo
+  - move: right_elbow
+    duration: max(60 / tempo, 1.75)
+    label: "power down: right wrist"
+  - hold: 60 / tempo
+  - move: left_dropped
+    duration: max(60 / tempo, 1.75)
+    label: "power down: left forearm drops"
+  - hold: 60 / tempo
+  - move: home
+    duration: max(60 / tempo, 1.75)
+    label: "power down: right forearm drops"

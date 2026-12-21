@@ -11,7 +11,7 @@ Dual-arm robot (two 6-DOF arms + grippers on an aluminium-extrusion body), gener
 Everything below is for v2.
 
 ## Demos
-Recorded in Gazebo Harmonic (real speed; the chicken dance at 1.5x, baby shark at 2x). Play them yourself
+Recorded in Gazebo Harmonic (real speed; the chicken dance and robot freeze at 1.5x, baby shark at 2x). Play them yourself
 with `arm_motion_player/run.sh`, menu **M**.
 
 | Wave | 67 dance |
@@ -19,8 +19,8 @@ with `arm_motion_player/run.sh`, menu **M**.
 | ![Wave](docs/media/wave.gif) | ![67 dance](docs/media/dance67.gif) |
 | **YMCA** | **Chicken dance** (last round, 1.5x) |
 | ![YMCA](docs/media/ymca.gif) | ![Chicken dance](docs/media/chicken_dance.gif) |
-| **APT pumps** | **Baby shark** (2x) |
-| ![APT pumps](docs/media/apt_pumps.gif) | ![Baby shark](docs/media/babyshark.gif) |
+| **Baby shark** (2x) | **Robot freeze** (1.5x) |
+| ![Baby shark](docs/media/babyshark.gif) | ![Robot freeze](docs/media/robot_freeze.gif) |
 
 ## Quick start
 ```bash
@@ -52,7 +52,7 @@ Robot details and joint reference: **[v2/README.md](v2/README.md)**.
 | `arm_body_description/` | The older v1 robot description package ([README](arm_body_description/README.md)) |
 | `docs/RUN_GUIDE.md` | ROS 2 and Gazebo installation (section 1); the rest is the v1 guide |
 | `arm_body_moveit_config/` | MoveIt 2 configuration: mock demo and MoveIt on Gazebo ([README](arm_body_moveit_config/README.md)) |
-| `arm_motion_demos/` | Gesture demos (wave, 67 dance, YMCA, chicken dance, APT pumps, baby shark) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
+| `arm_motion_demos/` | Gesture demos (wave, 67 dance, YMCA, chicken dance, baby shark, robot freeze) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
 | `arm_motion_player/` | One-command menu (`./run.sh`): starts Gazebo + MoveIt, single-joint demos, live keyboard control, the motion library ([README](arm_motion_player/README.md)) |
 
 ## Key facts

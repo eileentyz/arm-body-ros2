@@ -14,7 +14,7 @@ collisions, not at the real mechanical range.
  SELECT ROBOT   [1] Left arm  [2] Right arm  [3] Both arms
  ACTIONS        [D] Move one joint (DOF)
                 [J] Live control: hold keys to move joints
- MOTIONS        [M] Play a motion: apt_pumps, babyshark, chicken_dance, dance67, wave, ymca
+ MOTIONS        [M] Play a motion: babyshark, chicken_dance, dance67, robot_freeze, wave, ymca
  OTHER          [H] Return to home
                 [V] Change speed
                 [Q] Quit
@@ -67,7 +67,7 @@ domain: `./run.sh --attach`.
   joint a few degrees. If your keyboard's repeat delay is longer, raise
   `live_control.first_gap` in `config/player.yaml` (`xset q` shows the delay).
   Live control needs a real terminal; it is not available when input comes from a pipe.
-- **M** lists the motion library (wave, the 67 dance, YMCA, the chicken dance, the APT pumps, baby shark, and any motion files you add)
+- **M** lists the motion library (wave, the 67 dance, YMCA, the chicken dance, baby shark, the robot freeze, and any motion files you add)
   with each motion's settings and their ranges. Pick one by number or name, then press Enter
   for the defaults or type changes, e.g. `repetitions=4 tempo=40`. With the left or right
   arm selected, the wave uses that arm. The robot goes home first if it is not there.

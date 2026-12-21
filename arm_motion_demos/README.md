@@ -8,16 +8,16 @@ Gesture demonstrations for the dual-arm **v2** robot ([`arm_body_v2_description`
 | `dance67` | "6-7": forearms forward, palms (grippers) open, hands bobbing up and down in turn; the wrists counter-rotate so the palms stay level |
 | `ymca` | Both arms spell Y, M, C, A overhead (read from the front), each letter held for 2 beats |
 | `chicken_dance` | Beak (grippers snap), wings (elbows flap), tail wiggle (low arms sway together), optional clap (`clap: true`, off by default; hands stop ~14 cm apart); faster every round |
-| `apt_pumps` | Fists up, the arms pump up and down in turn (swapping every 2 beats at 149 bpm), then both go up into a Y with open hands |
 | `babyshark` | The whole song, each part 4 times: baby (small gripper snaps), mommy/daddy (forearms as jaws, one above the other), hunt (arms swim in turn), run away (arms pump at the sides), safe at last (both arms up in a Y) |
+| `robot_freeze` | The "Robot": right-angle poses, one joint turning 90° at a time with a freeze after each, the right arm often copying the left; ends by powering down, wrists first, then the forearms drop |
 
 | Wave | 67 dance |
 |:---:|:---:|
 | ![Wave](../docs/media/wave.gif) | ![67 dance](../docs/media/dance67.gif) |
 | **YMCA** | **Chicken dance** (last round, 1.5x) |
 | ![YMCA](../docs/media/ymca.gif) | ![Chicken dance](../docs/media/chicken_dance.gif) |
-| **APT pumps** | **Baby shark** (2x) |
-| ![APT pumps](../docs/media/apt_pumps.gif) | ![Baby shark](../docs/media/babyshark.gif) |
+| **Baby shark** (2x) | **Robot freeze** (1.5x) |
+| ![Baby shark](../docs/media/babyshark.gif) | ![Robot freeze](../docs/media/robot_freeze.gif) |
 
 Every gesture starts and ends at the SRDF `home` pose, so gestures can be chained in any order.
 The gestures are YAML files in [`motions/`](motions) (the motion library, see
@@ -43,7 +43,7 @@ ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]"
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]" -p wave_arm:=right
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[dance67]" -p dance_tempo:=40.0 -p dance_amplitude:=0.3
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[home, wave, dance67, home]"
-ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[ymca, chicken_dance, apt_pumps, babyshark]"
+ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[ymca, chicken_dance, babyshark, robot_freeze]"
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[chicken_dance]" -p chicken_clap:=true
 ros2 run arm_motion_demos motion_demo --ros-args -p dry_run:=true            # check only, no motion
 ```
