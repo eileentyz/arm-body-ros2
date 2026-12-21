@@ -26,6 +26,7 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 AT_HOME = 0.01      # rad: every joint this close to home counts as "at home"
 START_MATCH = 0.03  # rad: a plan must start this close to the measured pose
+CANCEL_TRIES = 20   # cancels sent to MoveIt, 0.8 s apart, before giving up
 SETTLE_SLACK = 0.003  # rad: Gazebo settles up to ~1 mrad off a command
 
 
@@ -220,9 +221,10 @@ class Robot:
             for j in arm_joints])]
         goal.planning_options.plan_only = False
         self.busy = True
-        with interrupts.deferred():
-            send = self.move_group.send_goal_async(goal)
-        try:
+        send = None
+        try:  # a Ctrl-C while sending is raised after it, so inside this try: it must cancel
+            with interrupts.deferred():
+                send = self.move_group.send_goal_async(goal)
             interrupts.spin_until_done(self.node, send, 10.0)
             handle = send.result() if send.done() else None
             if handle is None or not handle.accepted:
@@ -259,19 +261,26 @@ class Robot:
         Cancel the MoveIt goal of the `send` future and wait until MoveIt has let go.
 
         Holding is not enough: a goal that is still being planned would move the arms
-        after the hold. So first stop the arms, then wait for MoveIt.
+        after the hold. And MoveIt can miss a cancel that arrives while it starts the
+        motion. So hold and cancel, again and again, until MoveIt reports the end.
         """
         with interrupts.deferred():
             self.ex.hold('cancelling the MoveIt plan')
+            if send is None:  # never sent
+                return
             if not interrupts.spin_until_done(self.node, send, 10.0):
                 self.out('  ! MoveIt did not answer; it may still move the arms')
                 return
             handle = send.result()
             if not handle.accepted:
                 return
-            handle.cancel_goal_async()
-            if not interrupts.spin_until_done(self.node, handle.get_result_async(), 15.0):
-                self.out('  ! MoveIt did not confirm the cancel; it may still move the arms')
+            result = handle.get_result_async()
+            for _ in range(CANCEL_TRIES):
+                handle.cancel_goal_async()
+                if interrupts.spin_until_done(self.node, result, 0.5):
+                    return
+                self.ex.hold('MoveIt is still busy, cancelling again')
+            self.out('  ! MoveIt did not confirm the cancel; it may still move the arms')
 
     def stop(self, reason: str) -> None:
         self.ex.hold(reason)

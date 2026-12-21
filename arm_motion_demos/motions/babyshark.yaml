@@ -1,0 +1,80 @@
+# Baby shark: baby, mommy/daddy, hunt, run away, safe at last.
+# Half-time: a pose changes every 2 beats, so one snap, chomp, stroke or pump takes 4 beats.
+# Each part is repeated `repetitions` times, plus one cycle that ramps it in and out; the
+# moves between the parts take 4 beats. The default tempo is the song's, 115 bpm.
+# Poses list joint1..joint6 of an arm, in rad. joint1 swings the upper arm forward and up (-),
+# joint2 lifts it out to the side (-), joint3 bends the elbow forward and up (-), joint4 turns
+# the raised forearm out (-) or in (+), and joint5 = 1.57 lines the hand up with the forearm.
+# The same values on both arms mirror them. Grippers: 0 = closed, - = open.
+#
+# The arms stay at least 10 cm apart, each on its own side (test_motions.py checks it): the
+# jaws are stacked in height and only turned in towards the middle.
+name: babyshark
+title: Baby shark
+description: Baby snaps, mommy and daddy chomp, hunt, run away, and safe at last in a Y.
+
+parameters:
+  repetitions: {type: int, default: 4, min: 1, max: 10, help: times each part is repeated}
+  tempo: {type: float, default: 115.0, min: 60.0, max: 120.0, unit: bpm,
+          help: beats per minute at speed 1.0 (a pose changes every 2 beats)}
+
+poses:
+  baby: {both_arms: [-0.35, 0.0, -1.22, 0.0, 1.57, 0.0]}    # forearms forward
+  jaws:                                                     # one forearm above the other
+    left_arm: [-1.0, 0.0, -0.95, 0.3, 1.57, 0.0]            # upper jaw
+    right_arm: [-0.4, 0.0, -0.95, 0.3, 1.57, 0.0]           # lower jaw
+  hunt: {both_arms: [-0.9, -0.1, -1.0, 0.0, 1.57, 0.0]}     # arms forward, elbows bent
+  run: {both_arms: [0.0, -0.2, -1.5, 0.0, 1.57, 0.0]}       # elbows at the sides
+  Y: {both_arms: [-3.0, -0.75, 0.0, 0.3, 1.57, 0.0]}        # as in ymca.yaml
+
+steps:
+  - move: baby
+    duration: 4 * 60 / tempo
+  - oscillate:
+      # small snaps: the grippers open to -0.3 and close
+      amplitude: {left_gripper: 0.15, right_gripper: 0.15}
+      phase: {left_gripper: pi / 2, right_gripper: pi / 2}
+      period: 4 * 60 / tempo
+      cycles: repetitions
+      max_acceleration: 0.85
+      too_fast: lower the tempo
+    label: "baby x{repetitions}"
+  - move: jaws
+    duration: 4 * 60 / tempo
+  - oscillate:
+      # the upper jaw comes down while the lower one comes up
+      amplitude: {l_joint1: 0.1, l_joint3: 0.2, r_joint1: -0.1, r_joint3: -0.2}
+      period: 4 * 60 / tempo
+      cycles: repetitions
+      max_acceleration: 0.85
+      too_fast: lower the tempo
+    label: "mommy and daddy x{repetitions}"
+  - move: hunt
+    duration: 4 * 60 / tempo
+  - oscillate:
+      # swimming: shoulder and elbow a quarter apart make a stroke, the arms in turn
+      amplitude: {l_joint1: -0.25, l_joint3: -0.25, r_joint1: -0.25, r_joint3: -0.25}
+      phase: {l_joint3: pi / 2, r_joint1: pi, r_joint3: -pi / 2}
+      period: 4 * 60 / tempo
+      cycles: repetitions
+      max_acceleration: 0.85
+      too_fast: lower the tempo
+    label: "hunt x{repetitions}"
+  - move: run
+    duration: 4 * 60 / tempo
+  - oscillate:
+      # running arms: one swings forward while the other swings back
+      amplitude: {l_joint1: -0.25, l_joint3: -0.1, r_joint1: -0.25, r_joint3: -0.1}
+      phase: {r_joint1: pi, r_joint3: pi}
+      period: 4 * 60 / tempo
+      cycles: repetitions
+      max_acceleration: 0.85
+      too_fast: lower the tempo
+    label: "run away x{repetitions}"
+  - move: Y
+    duration: 8 * 60 / tempo
+    label: safe at last
+  - hold: 2 * 60 / tempo
+    label: "Y"
+  - move: home
+    label: back to home

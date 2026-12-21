@@ -45,13 +45,14 @@ def gestures(library, home, limits):
         'dance67': library['dance67'].build(home, limits),
         'ymca': library['ymca'].build(home, limits),
         'apt_pumps': library['apt_pumps'].build(home, limits),
+        'babyshark': library['babyshark'].build(home, limits),
         'chicken_dance': library['chicken_dance'].build(home, limits),
         'chicken_clap': library['chicken_dance'].build(home, limits, {'clap': True}),
     }
 
 
 GESTURES = ['wave_a', 'wave_b', 'dance67', 'ymca', 'chicken_dance', 'chicken_clap',
-            'apt_pumps']
+            'apt_pumps', 'babyshark']
 
 
 def dance(library, home, limits, **values):
@@ -135,7 +136,8 @@ def test_gesture_clears_floor_body_and_other_arm(gestures, urdf, name):
     assert min(a_body, b_body) >= 0.02, f'arm-body distance {a_body:.3f}/{b_body:.3f} m'
 
 
-@pytest.mark.parametrize('name', ['ymca', 'chicken_dance', 'chicken_clap', 'apt_pumps'])
+@pytest.mark.parametrize('name', ['ymca', 'chicken_dance', 'chicken_clap', 'apt_pumps',
+                                  'babyshark'])
 def test_dances_keep_the_arms_10_cm_apart(gestures, urdf, name):
     """Every 0.1 s, so also on the way between the poses; hands included."""
     robot = geometry.Robot(urdf, share('arm_body_v2_description'))
@@ -317,9 +319,10 @@ def test_apt_ends_in_the_ymca_y_with_open_grippers(gestures, home, library, limi
     assert held[0][[m.INDEX[g] for g in m.GRIPPERS]] == pytest.approx(-0.6)
 
 
-def test_apt_arms_never_cross_the_middle(gestures, urdf):
+@pytest.mark.parametrize('name', ['apt_pumps', 'babyshark'])
+def test_arms_never_cross_the_middle(gestures, urdf, name):
     robot = geometry.Robot(urdf, share('arm_body_v2_description'))
-    motion, sides = gestures['apt_pumps'], {'l': [], 'r': []}
+    motion, sides = gestures[name], {'l': [], 'r': []}
     for q in motion.q[::20]:
         cache = {}
         for link, points in robot.points.items():
@@ -330,6 +333,61 @@ def test_apt_arms_never_cross_the_middle(gestures, urdf):
     shoulders = [robot._world(f'{s}_link1', {}, {})[1, 3] for s in 'lr']
     middle = sum(shoulders) / 2
     assert left.max() < middle - 0.05 and right.min() > middle + 0.05
+
+
+# --- baby shark ------------------------------------------------------------------
+SHARK = ('baby', 'mommy and daddy', 'hunt', 'run away')
+
+
+def shark_part(motion, label, tempo=115.0, cycles=5):
+    """Return the samples of one part: 4 repetitions and the ramp cycle, 4 beats each."""
+    start = int(np.argmax(phase_samples(motion, label)))
+    return slice(start, start + int(cycles * 4 * 60 / tempo / m.DT))
+
+
+def test_shark_parts_order_and_length(gestures, library, home, limits):
+    motion = gestures['babyshark']
+    labels = [text for _, text in motion.phases]
+    assert labels == [f'{p} x4' for p in SHARK] + ['safe at last', 'Y', 'back to home']
+    assert 45 <= motion.duration <= 60
+    for tempo in (60.0, 120.0):  # the ends of its range
+        other = library['babyshark'].build(home, limits, {'tempo': tempo})
+        assert m.validate(other, limits) == []
+
+
+def test_shark_moves(gestures):
+    motion = gestures['babyshark']
+
+    def pair(label, number):
+        part = shark_part(motion, label)
+        return tuple(joint(motion, f'{s}_{number}')[part] for s in 'lr')
+    for q in pair('baby', 'joint7'):                            # small snaps, fully closed
+        assert q.max() == pytest.approx(0.0, abs=1e-6) and -0.35 < q.min() < -0.25
+    for label in ('mommy', 'hunt', 'run away'):                 # always in opposite directions
+        for number in ('joint1', 'joint3'):
+            left, right = pair(label, number)
+            assert np.corrcoef(left, right)[0, 1] < -0.95, (label, number)
+            assert np.ptp(left) > 0.15
+
+
+def test_shark_jaws_are_stacked(gestures, urdf):
+    robot = geometry.Robot(urdf, share('arm_body_v2_description'))
+    motion = gestures['babyshark']
+    gaps = []
+    for q in motion.q[shark_part(motion, 'mommy')][::10]:
+        pose = dict(zip(m.JOINTS, q))
+        upper, lower = (robot._world(f'{s}_link6', pose, {})[2, 3] for s in 'lr')
+        gaps.append(upper - lower)
+    assert 0.03 < min(gaps) < 0.10 and max(gaps) > 0.30  # closed (still above it) and open
+
+
+def test_shark_ends_in_the_ymca_y(gestures, library, home, limits):
+    motion = gestures['babyshark']
+    start = next(t for t, text in motion.phases if text == 'Y')
+    held = motion.q[(motion.t > start + 0.02) & (motion.t < start + 2 * 60 / 115 - 0.02)]
+    assert np.ptp(held, axis=0).max() < 1e-9
+    ymca = library['ymca'].build(home, limits, {'repetitions': 1})
+    assert held[0] == pytest.approx(ymca.q[np.argmax(phase_samples(ymca, 'Y (1')) + 10])
 
 
 # --- sequences -------------------------------------------------------------------

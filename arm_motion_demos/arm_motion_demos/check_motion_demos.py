@@ -7,7 +7,7 @@ Runs motion_demo as a subprocess for each scenario while recording
 /joint_states itself, so the checks rest on the joint positions the robot
 reports, not on the node's own exit code:
   - dry run; wave (both arms); dance67; ymca; chicken_dance; apt_pumps;
-    a sequence
+    babyshark; a sequence
   - invalid parameters are refused (exit 2) and nothing moves
   - Ctrl-C mid-gesture: the arms stop within the safe limits, then go home
   - a conflicting controller command mid-gesture is detected (exit 1, hold)
@@ -255,6 +255,8 @@ def main():
                          [('l_joint7', 0.3), ('r_joint7', 0.3), ('l_joint2', 1.1)])
             node.gesture('apt_pumps', {'sequence': '[apt_pumps]', **reps},
                          [('l_joint1', 2.9), ('r_joint3', 1.7), ('l_joint7', 0.5)])
+            node.gesture('babyshark', {'sequence': '[babyshark]', **reps},
+                         [('l_joint1', 2.9), ('r_joint3', 1.5), ('l_joint7', 0.25)])
             if not (args.quick or args.skip_sequence):
                 node.gesture('sequence', {'sequence': '[home, wave, dance67, home]'},
                              [('l_joint2', 1.3), ('r_joint3', 1.4)])
