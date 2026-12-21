@@ -409,7 +409,7 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.step(p, '1.0', 30)  # full speed: the gestures were checked at 1.0 before
     c.step(p, '1', 30)    # left arm
     out, _ = c.step(p, 'm', 30)
-    c.report('[2] 67 dance' in out and '[3] Wave' in out and '[4] YMCA' in out
+    c.report('[3] 67 dance' in out and '[4] Wave' in out and '[5] YMCA' in out
              and 'tempo=54.0 bpm (10..200)' in out, 'M lists the YAML motion library', out)
     out, _ = c.step(p, 'wave', 30)
     c.report('Parameters (Enter = repetitions=3 arm=left)' in out,

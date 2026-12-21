@@ -44,12 +44,14 @@ def gestures(library, home, limits):
         'wave_b': library['wave'].build(home, limits, {'arm': 'right'}),
         'dance67': library['dance67'].build(home, limits),
         'ymca': library['ymca'].build(home, limits),
+        'apt_pumps': library['apt_pumps'].build(home, limits),
         'chicken_dance': library['chicken_dance'].build(home, limits),
         'chicken_clap': library['chicken_dance'].build(home, limits, {'clap': True}),
     }
 
 
-GESTURES = ['wave_a', 'wave_b', 'dance67', 'ymca', 'chicken_dance', 'chicken_clap']
+GESTURES = ['wave_a', 'wave_b', 'dance67', 'ymca', 'chicken_dance', 'chicken_clap',
+            'apt_pumps']
 
 
 def dance(library, home, limits, **values):
@@ -133,7 +135,7 @@ def test_gesture_clears_floor_body_and_other_arm(gestures, urdf, name):
     assert min(a_body, b_body) >= 0.02, f'arm-body distance {a_body:.3f}/{b_body:.3f} m'
 
 
-@pytest.mark.parametrize('name', ['ymca', 'chicken_dance', 'chicken_clap'])
+@pytest.mark.parametrize('name', ['ymca', 'chicken_dance', 'chicken_clap', 'apt_pumps'])
 def test_dances_keep_the_arms_10_cm_apart(gestures, urdf, name):
     """Every 0.1 s, so also on the way between the poses; hands included."""
     robot = geometry.Robot(urdf, share('arm_body_v2_description'))
@@ -282,6 +284,52 @@ def test_chicken_dance_clap_brings_the_hands_together_and_apart(gestures, urdf):
 def test_chicken_dance_too_fast_is_refused(library, home, limits):
     with pytest.raises(m.MotionError, match='too fast.*lower the tempo, the speedup'):
         library['chicken_dance'].build(home, limits, {'repetitions': 10})
+
+
+# --- APT pumps -------------------------------------------------------------------
+@pytest.mark.parametrize('tempo', [60.0, 149.0, 150.0])
+def test_apt_arms_swap_every_two_beats(library, home, limits, tempo):
+    motion = library['apt_pumps'].build(home, limits, {'tempo': tempo, 'repetitions': 6})
+    assert m.validate(motion, limits) == []
+    start = int(np.argmax(phase_samples(motion, 'pumps')))
+    pumps = slice(start, start + int(7 * 4 * 60 / tempo / m.DT))  # one more cycle for the ramps
+    for number in ('joint1', 'joint3'):
+        left, right = (joint(motion, f'{s}_{number}')[pumps] for s in 'lr')
+        assert np.corrcoef(left, right)[0, 1] < -0.99               # one up, one down
+        assert np.ptp(left) == pytest.approx(0.32, abs=0.01)
+        assert np.ptp(right) == pytest.approx(np.ptp(left), abs=0.005)
+        middle = left[len(left) // 4:-len(left) // 4] - (left.max() + left.min()) / 2
+        swaps = np.flatnonzero(np.diff((middle > 0).astype(int)))
+        assert np.diff(swaps).mean() * m.DT == pytest.approx(2 * 60 / tempo, rel=0.03)
+    assert motion.q[pumps][:, [m.INDEX[g] for g in m.GRIPPERS]] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_apt_ends_in_the_ymca_y_with_open_grippers(gestures, home, library, limits):
+    motion = gestures['apt_pumps']
+    assert 27 <= motion.duration <= 33
+    start = next(t for t, text in motion.phases if text == 'Y')
+    held = motion.q[(motion.t > start + 0.02) & (motion.t < start + 2 * 60 / 149 - 0.02)]
+    assert np.ptp(held, axis=0).max() < 1e-9
+    ymca = library['ymca'].build(home, limits, {'repetitions': 1})
+    y = ymca.q[np.argmax(phase_samples(ymca, 'Y (1')) + 10]
+    arms = [m.INDEX[j] for j in m.LEFT_ARM + m.RIGHT_ARM]
+    assert held[0][arms] == pytest.approx(y[arms])
+    assert held[0][[m.INDEX[g] for g in m.GRIPPERS]] == pytest.approx(-0.6)
+
+
+def test_apt_arms_never_cross_the_middle(gestures, urdf):
+    robot = geometry.Robot(urdf, share('arm_body_v2_description'))
+    motion, sides = gestures['apt_pumps'], {'l': [], 'r': []}
+    for q in motion.q[::20]:
+        cache = {}
+        for link, points in robot.points.items():
+            if link[:2] in ('l_', 'r_'):
+                t = robot._world(link, dict(zip(m.JOINTS, q)), cache)
+                sides[link[0]].append((points @ t[:3, :3].T + t[:3, 3])[:, 1])
+    left, right = np.concatenate(sides['l']), np.concatenate(sides['r'])
+    shoulders = [robot._world(f'{s}_link1', {}, {})[1, 3] for s in 'lr']
+    middle = sum(shoulders) / 2
+    assert left.max() < middle - 0.05 and right.min() > middle + 0.05
 
 
 # --- sequences -------------------------------------------------------------------
