@@ -378,6 +378,30 @@ def moved_joints(qs, threshold=0.05):
     return {j for j, s in zip(m.JOINTS, span) if s > threshold}
 
 
+def ctrl_c_scenario(c: Checker, p: Player, hand) -> None:
+    """Ctrl-C on MoveIt's way home, while it plans and while the arms move: they stay put."""
+    for when, delay in (('MoveIt plans', 0.0), ('the arms move', 3.0)):
+        c.box(False)
+        c.step(p, 'd', 30)
+        c.step(p, '1')  # away from home ...
+        c.box(True, *hand)  # ... with the box on the direct way back
+        p.send('h')
+        c.wait(p, 60.0, until=lambda t: 'planning with MoveIt' in t)
+        c.spin_for(delay)
+        os.killpg(p.proc.pid, signal.SIGINT)
+        c.wait(p, 60.0)
+        c.report('Stopped (Ctrl-C)' in p.new(), f'Ctrl-C while {when}: back at the menu',
+                 p.new())
+        c.spin_for(1.5)
+        before = c.latest.copy()
+        c.spin_for(8.0)
+        moved = float(np.abs(c.latest - before).max())
+        c.report(moved < 0.01 and not c.at_home_quiet(),
+                 f'Ctrl-C while {when}: the arms stay where they stopped ({moved:.4f} rad)')
+        c.step(p, 'h', 400.0)
+        c.at_home(f'home after Ctrl-C while {when}')
+
+
 def library_scenario(c: Checker, p: Player) -> None:
     left_arm = set(m.LEFT_ARM) | {'l_joint7'}
     right_arm = set(m.RIGHT_ARM) | {'r_joint7'}
@@ -385,7 +409,7 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.step(p, '1.0', 30)  # full speed: the gestures were checked at 1.0 before
     c.step(p, '1', 30)    # left arm
     out, _ = c.step(p, 'm', 30)
-    c.report('[2] 67 dance' in out and '[3] Dual-arm routine' in out and '[4] Wave' in out
+    c.report('[2] 67 dance' in out and '[3] Wave' in out and '[4] YMCA' in out
              and 'tempo=54.0 bpm (10..200)' in out, 'M lists the YAML motion library', out)
     out, _ = c.step(p, 'wave', 30)
     c.report('Parameters (Enter = repetitions=3 arm=left)' in out,
@@ -419,12 +443,12 @@ def library_scenario(c: Checker, p: Player) -> None:
 
     c.step(p, '1', 30)
     c.step(p, 'm', 30)
-    c.step(p, 'dual_arm', 30)
+    c.step(p, 'ymca', 30)
     out, qs = c.step(p, '', 600)
-    c.report('> Dual-arm routine (repetitions=2)' in out and 'Done: back at home' in out,
-             'dual_arm played from the library', out)
-    c.within_limits('dual_arm', qs)
-    c.at_home('after dual_arm')
+    c.report('> YMCA (repetitions=2 tempo=54.0)' in out and 'Done: back at home' in out,
+             'ymca played from the library', out)
+    c.within_limits('ymca', qs)
+    c.at_home('after ymca')
     c.step(p, 'm', 30)
     c.step(p, 'dance67', 30)
     out, qs = c.step(p, 'repetitions=2', 600)
@@ -445,12 +469,12 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.report(not c.at_home_quiet(), 'robot left away from home by the stop')
     # a motion from away from home: the player returns home first
     c.step(p, 'm', 30)
-    c.step(p, 'dual_arm', 30)
+    c.step(p, 'ymca', 30)
     out, qs = c.step(p, 'repetitions=1', 400)
     c.report('returning home first' in out and 'Done: at home' in out and
-             '> Dual-arm routine (repetitions=1)' in out and 'Done: back at home' in out,
+             '> YMCA (repetitions=1 tempo=54.0)' in out and 'Done: back at home' in out,
              'motion away from home goes home first, then plays', out)
-    c.at_home('after dual_arm from away')
+    c.at_home('after ymca from away')
     c.step(p, 'v', 30)
     c.step(p, '0.5', 30)
 
@@ -552,6 +576,7 @@ def scenarios(c: Checker, args, config, domain: int) -> None:
     c.report('direct path blocked' in out and 'MoveIt plan' in out,
              'home with the direct path blocked uses a MoveIt plan', out)
     c.at_home('home via MoveIt')
+    ctrl_c_scenario(c, p, hand)
     c.report(c.box(False), 'obstacle removed')
 
     # 9. the removed actions (all joints, step jog, custom sequence) are not options
@@ -581,10 +606,13 @@ def scenarios(c: Checker, args, config, domain: int) -> None:
     c.report(p.proc.wait(60) == 0 and 'Shutting down' in p.text, 'quit exits with code 0')
     c.report(domain_empty(domain), 'no simulation processes left after quit')
 
-    # 12. Ctrl-C at the menu also shuts down cleanly
+    # 12. Ctrl-C at the menu (pressed twice) also shuts down cleanly
     p = Player(args.run_sh, '--headless')
     if c.wait(p, config.start_timeout + 30):
         os.killpg(p.proc.pid, signal.SIGINT)
+        c.wait(p, 60.0, until=lambda t: 'Shutting down' in t)
+        if p.proc.poll() is None:  # once more: the shutdown must not be cut short
+            os.killpg(p.proc.pid, signal.SIGINT)
         c.wait(p, 120.0, until=lambda t: 'Bye.' in t)
         c.report(p.proc.wait(60) == 0, 'Ctrl-C at the menu quits cleanly')
         c.report(domain_empty(domain), 'no simulation processes left after Ctrl-C')

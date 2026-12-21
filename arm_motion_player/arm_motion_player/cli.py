@@ -20,6 +20,7 @@ import termios
 import tty
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from arm_motion_demos import interrupts
 from arm_motion_demos import motion_library as ml
 from arm_motion_demos import motions as m
 from arm_motion_demos.executor import Aborted, Stopped
@@ -433,8 +434,8 @@ def main(argv=None) -> int:
     from rclpy.signals import SignalHandlerOptions
     from arm_motion_player.robot import Robot
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)  # Ctrl-C = KeyboardInterrupt
-    for sig in (signal.SIGHUP, signal.SIGTERM):  # terminal closed / kill: still shut down the sim
-        signal.signal(sig, _hang_up)
+    interrupts.install({signal.SIGINT: KeyboardInterrupt,  # terminal closed / kill: still
+                        signal.SIGHUP: HangUp, signal.SIGTERM: HangUp})  # shut down the sim
     node = Node('arm_motion_player')
     code = 0
     try:
@@ -444,7 +445,7 @@ def main(argv=None) -> int:
             sim.start()
         sm.wait_ready(robot.missing, config.start_timeout if sim else 30.0,
                       progress=lambda t: print(f'  ... {t}'),
-                      poll=lambda: rclpy.spin_once(node, timeout_sec=0.1), sim=sim)
+                      poll=lambda: interrupts.spin_once(node), sim=sim)
         print('Simulation ready.')
         library, problems = ml.load_library([ml.builtin_folder(), *config.motion_folders],
                                             robot.home, robot.limits)
@@ -463,6 +464,7 @@ def main(argv=None) -> int:
         code = 1
         say(f'Error: {e}')
     finally:
+        interrupts.ignore()  # a second Ctrl-C must not leave the simulation running
         if sim:
             say('Shutting down the simulation ...')
             sim.stop()
@@ -474,12 +476,6 @@ def main(argv=None) -> int:
 
 class HangUp(KeyboardInterrupt):
     """The terminal was closed (SIGHUP) or the player was told to end (SIGTERM)."""
-
-
-def _hang_up(signum, frame):
-    for sig in (signal.SIGHUP, signal.SIGTERM):  # once: do not interrupt the shutdown
-        signal.signal(sig, signal.SIG_IGN)
-    raise HangUp
 
 
 def say(text: str) -> None:

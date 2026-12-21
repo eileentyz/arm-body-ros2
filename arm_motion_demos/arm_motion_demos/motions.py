@@ -3,7 +3,7 @@ Motion primitives for the dual-arm robot.
 
 Pure Python (numpy, no ROS) so motions can be built, validated and tested
 offline. A motion is a densely sampled joint trajectory (every DT seconds)
-for all 14 joints. The gestures themselves (wave, dual_arm, dance67) are YAML
+for all 14 joints. The gestures themselves (wave, dance67, ...) are YAML
 files built with these primitives by motion_library.
 
 Safety rules applied by validate():

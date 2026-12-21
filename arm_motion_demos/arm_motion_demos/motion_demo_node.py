@@ -2,7 +2,7 @@ r"""
 Run a sequence of motions from the YAML library on the arm controllers.
 
     ros2 run arm_motion_demos motion_demo --ros-args \\
-        -p sequence:="[wave, dual_arm, dance67]" -p speed:=1.0
+        -p sequence:="[wave, dance67]" -p speed:=1.0
 
 The motions are the *.yaml files in this package's motions/ folder (and in
 the folders of the motion_folders parameter). Before anything moves, every
@@ -19,6 +19,7 @@ Exit codes: 0 done, 1 failed while moving, 2 refused before moving,
 from pathlib import Path
 import sys
 
+from arm_motion_demos import interrupts
 from arm_motion_demos import motion_library as ml
 from arm_motion_demos import motions as m
 from arm_motion_demos.executor import (Aborted, HOME_TOLERANCE, load_robot,
@@ -32,7 +33,7 @@ from rclpy.signals import SignalHandlerOptions
 class MotionDemo(Node):
     def __init__(self):
         super().__init__('motion_demo')
-        self.declare_parameter('sequence', ['wave', 'dual_arm', 'dance67'])
+        self.declare_parameter('sequence', ['wave', 'dance67'])
         self.declare_parameter('speed', 1.0)
         self.declare_parameter('repetitions', 0)        # 0 = each gesture's default
         self.declare_parameter('wave_arm', 'left')
@@ -122,6 +123,7 @@ class MotionDemo(Node):
 def main():
     # Python's own SIGINT handling, so the hold command can still be published
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    interrupts.install()
     node = MotionDemo()
     code = 1
     try:
@@ -130,6 +132,7 @@ def main():
         node.get_logger().error(f'Stopped: {e}')
         code = 1
     except KeyboardInterrupt:
+        interrupts.ignore()  # a second Ctrl-C must not cut the hold short
         node.hold('interrupted (Ctrl-C)')
         code = 130
     finally:

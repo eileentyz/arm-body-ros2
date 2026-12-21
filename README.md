@@ -11,15 +11,13 @@ Dual-arm robot (two 6-DOF arms + grippers on an aluminium-extrusion body), gener
 Everything below is for v2.
 
 ## Demos
-Recorded in Gazebo Harmonic (real speed; the dual-arm routine and chicken dance at 1.5x). Play them yourself
+Recorded in Gazebo Harmonic (real speed; the chicken dance at 1.5x). Play them yourself
 with `arm_motion_player/run.sh`, menu **M**.
 
-| Wave | Dual-arm routine | 67 dance |
-|:---:|:---:|:---:|
-| ![Wave](docs/media/wave.gif) | ![Dual-arm routine](docs/media/dual_arm.gif) | ![67 dance](docs/media/dance67.gif) |
-
-| YMCA | Chicken dance (last round, 1.5x) |
+| Wave | 67 dance |
 |:---:|:---:|
+| ![Wave](docs/media/wave.gif) | ![67 dance](docs/media/dance67.gif) |
+| **YMCA** | **Chicken dance** (last round, 1.5x) |
 | ![YMCA](docs/media/ymca.gif) | ![Chicken dance](docs/media/chicken_dance.gif) |
 
 ## Quick start
@@ -52,7 +50,7 @@ Robot details and joint reference: **[v2/README.md](v2/README.md)**.
 | `arm_body_description/` | The older v1 robot description package ([README](arm_body_description/README.md)) |
 | `docs/RUN_GUIDE.md` | ROS 2 and Gazebo installation (section 1); the rest is the v1 guide |
 | `arm_body_moveit_config/` | MoveIt 2 configuration: mock demo and MoveIt on Gazebo ([README](arm_body_moveit_config/README.md)) |
-| `arm_motion_demos/` | Gesture demos (wave, dual-arm, 67 dance, YMCA, chicken dance) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
+| `arm_motion_demos/` | Gesture demos (wave, 67 dance, YMCA, chicken dance) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
 | `arm_motion_player/` | One-command menu (`./run.sh`): starts Gazebo + MoveIt, single-joint demos, live keyboard control, the motion library ([README](arm_motion_player/README.md)) |
 
 ## Key facts

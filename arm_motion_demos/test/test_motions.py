@@ -42,14 +42,13 @@ def gestures(library, home, limits):
     return {
         'wave_a': library['wave'].build(home, limits, {'arm': 'left'}),
         'wave_b': library['wave'].build(home, limits, {'arm': 'right'}),
-        'dual_arm': library['dual_arm'].build(home, limits),
         'dance67': library['dance67'].build(home, limits),
         'ymca': library['ymca'].build(home, limits),
         'chicken_dance': library['chicken_dance'].build(home, limits),
     }
 
 
-GESTURES = ['wave_a', 'wave_b', 'dual_arm', 'dance67', 'ymca', 'chicken_dance']
+GESTURES = ['wave_a', 'wave_b', 'dance67', 'ymca', 'chicken_dance']
 
 
 def dance(library, home, limits, **values):
@@ -164,24 +163,6 @@ def test_wave_repetitions_and_speed(library, home, limits):
     assert m.validate(faster, limits) == []
 
 
-# --- dual arm --------------------------------------------------------------------
-def correlation(motion, label, number):
-    mask = phase_samples(motion, label)
-    a, b = joint(motion, f'l_{number}')[mask], joint(motion, f'r_{number}')[mask]
-    return np.corrcoef(a - a.mean(), b - b.mean())[0, 1]
-
-
-def test_dual_arm_simultaneous_alternating_symmetric(gestures):
-    motion = gestures['dual_arm']
-    assert correlation(motion, 'simultaneous raise', 'joint1') > 0.99
-    assert correlation(motion, 'alternating arms', 'joint1') < -0.99
-    assert correlation(motion, 'symmetric flaps', 'joint2') > 0.99
-    out = phase_samples(motion, 'symmetric flaps')
-    # joint2 is mirrored in the URDF: equal values = both arms out to the sides
-    assert joint(motion, 'l_joint2')[out] == pytest.approx(joint(motion, 'r_joint2')[out])
-    assert joint(motion, 'l_joint2')[out].max() < -1.0
-
-
 # --- 67 dance --------------------------------------------------------------------
 def test_dance_alternates_hands_at_the_tempo(library, home, limits):
     tempo, reps = 40.0, 4
@@ -281,16 +262,16 @@ def test_chicken_dance_too_fast_is_refused(library, home, limits):
 
 # --- sequences -------------------------------------------------------------------
 def test_sequence_order_and_home_entries(library, home, limits):
-    seq = ml.build_sequence(library, ['home', 'dance67', 'wave', 'home', 'dual_arm', 'home'],
+    seq = ml.build_sequence(library, ['home', 'dance67', 'wave', 'home', 'ymca', 'home'],
                             home, limits, common={'repetitions': 1})
-    assert [n for n, _ in seq] == ['dance67', 'wave', 'dual_arm']
+    assert [n for n, _ in seq] == ['dance67', 'wave', 'ymca']
     for _, motion in seq:  # every gesture hands over at home
         assert motion.q[0] == pytest.approx(home) and motion.q[-1] == pytest.approx(home)
 
 
 def test_sequence_speed_changes_durations(library, home, limits):
-    slow = ml.build_sequence(library, ['dual_arm'], home, limits, speed=0.5)[0][1]
-    normal = ml.build_sequence(library, ['dual_arm'], home, limits, speed=1.0)[0][1]
+    slow = ml.build_sequence(library, ['ymca'], home, limits, speed=0.5)[0][1]
+    normal = ml.build_sequence(library, ['ymca'], home, limits, speed=1.0)[0][1]
     assert slow.duration > 1.8 * normal.duration
 
 
@@ -307,7 +288,7 @@ def test_sequence_refuses_motion_over_the_limits(library, home, limits):
     (['wave'], {'repetitions': 2.5}, 1.0, 'repetitions'),
     (['wave'], {'repetitions': 100}, 1.0, 'repetitions'),
     (['wave'], {'repetitions': 'many'}, 1.0, 'repetitions'),
-    (['dual_arm'], {'repetitions': True}, 1.0, 'repetitions'),
+    (['ymca'], {'repetitions': True}, 1.0, 'repetitions'),
     (['wave'], {}, 0.0, 'speed'),
     (['wave'], {}, math.nan, 'speed'),
     (['wave'], {}, 'fast', 'speed'),

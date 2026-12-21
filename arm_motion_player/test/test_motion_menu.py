@@ -12,7 +12,7 @@ def library():
     return lib
 
 
-NAMES = ['dance67', 'dual_arm', 'wave']
+NAMES = ['dance67', 'wave', 'ymca']
 
 
 def test_parameter_text(library):
@@ -48,6 +48,6 @@ def test_the_selected_arm_goes_to_arm_choices(library):
 
 def test_library_listing(library):
     text = mm.render_library(NAMES, library, ['broken.yaml: not valid YAML'])
-    assert '[1] 67 dance' in text and '[3] Wave' in text
+    assert '[1] 67 dance' in text and '[2] Wave' in text and '[3] YMCA' in text
     assert 'tempo=54.0 bpm (10..200)' in text and 'arm=left (left|right)' in text
     assert '(skipped) broken.yaml' in text and '[B] Back' in text

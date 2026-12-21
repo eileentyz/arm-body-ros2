@@ -328,7 +328,7 @@ def played(robot):
 
 def test_menu_lists_the_library_and_no_removed_actions(config):
     text = run(config, FakeRobot(), ['q'])
-    assert '[M] Play a motion: chicken_dance, dance67, dual_arm, wave, ymca' in text
+    assert '[M] Play a motion: chicken_dance, dance67, wave, ymca' in text
     assert '[A]' not in text and '[T]' not in text and '[C]' not in text
 
 
@@ -352,7 +352,7 @@ def test_parameters_and_speed_reach_the_motion(config):
 
 def test_the_selected_arm_waves(config):
     robot = FakeRobot()
-    run(config, robot, ['2', 'm', '4', '', 'q'])
+    run(config, robot, ['2', 'm', '3', '', 'q'])
     (_, _, motion), = calls(robot, 'play')
     moved = np.ptp(motion.q, axis=0)
     assert moved[m.INDEX['r_joint2']] > 1.0 and moved[m.INDEX['l_joint2']] == 0.0

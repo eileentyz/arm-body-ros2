@@ -11,6 +11,7 @@ MoveIt finds it collision-free, otherwise MoveIt plans around the obstacle.
 import time
 from typing import Callable, Dict, List, Optional, Sequence
 
+from arm_motion_demos import interrupts
 from arm_motion_demos import motions as m
 from arm_motion_demos.executor import CONTROLLERS, load_robot, RobotExecutor, Stopped
 from arm_motion_player import dof_motions
@@ -20,7 +21,6 @@ from moveit_msgs.msg import (Constraints, JointConstraint, MoveItErrorCodes,
                              PlanningSceneComponents)
 from moveit_msgs.srv import GetPlanningScene
 import numpy as np
-import rclpy
 from rclpy.action import ActionClient
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
@@ -70,16 +70,16 @@ class Robot:
         if not self._floor and self.scene.service_is_ready():
             req = GetPlanningScene.Request()
             req.components.components = PlanningSceneComponents.WORLD_OBJECT_NAMES
-            future = self.scene.call_async(req)
-            rclpy.spin_until_future_complete(self.node, future, timeout_sec=2.0)
-            res = future.result()
+            with interrupts.deferred():
+                future = self.scene.call_async(req)
+            res = future.result() if interrupts.spin_until_done(self.node, future, 2.0) else None
             self._floor = res is not None and any(
                 o.id == 'ground_plane' for o in res.scene.world.collision_objects)
         return self._floor
 
     def positions(self) -> np.ndarray:
         """Return the latest measured joint angles, once pending messages are read."""
-        rclpy.spin_once(self.node, timeout_sec=0.05)
+        interrupts.spin_once(self.node, timeout_sec=0.05)
         if self.ex.state is None:
             raise m.MotionError('no /joint_states received')
         return self.ex.state[1].copy()
@@ -103,7 +103,7 @@ class Robot:
         """Wait (e.g. after a stop, which decelerates) until no joint moves; False on timeout."""
         end = time.monotonic() + timeout
         while self.ex.is_moving() and time.monotonic() < end:
-            rclpy.spin_once(self.node, timeout_sec=0.05)
+            interrupts.spin_once(self.node, timeout_sec=0.05)
         return not self.ex.is_moving()
 
     def near(self, target, tolerance: float = 0.02) -> bool:
@@ -220,24 +220,29 @@ class Robot:
             for j in arm_joints])]
         goal.planning_options.plan_only = False
         self.busy = True
-        try:
+        with interrupts.deferred():
             send = self.move_group.send_goal_async(goal)
-            rclpy.spin_until_future_complete(self.node, send, timeout_sec=10.0)
-            handle = send.result()
+        try:
+            interrupts.spin_until_done(self.node, send, 10.0)
+            handle = send.result() if send.done() else None
             if handle is None or not handle.accepted:
                 raise m.MotionError('MoveIt did not accept the home goal')
-            result = handle.get_result_async()
+            with interrupts.deferred():
+                result = handle.get_result_async()
             end = time.monotonic() + 180.0
             while not result.done():
-                rclpy.spin_once(self.node, timeout_sec=0.05)
+                interrupts.spin_once(self.node, timeout_sec=0.05)
                 reason = should_stop() if should_stop else None
                 if reason or time.monotonic() > end:
-                    handle.cancel_goal_async()
+                    self._cancel_moveit(send)
                     self.ex.hold(reason or 'MoveIt home timed out')
                     raise Stopped(f'home: {reason or "timed out"}')
             code = result.result().result.error_code.val
             if code != MoveItErrorCodes.SUCCESS:
                 raise m.MotionError(f'MoveIt could not bring the arms home (error {code})')
+        except KeyboardInterrupt:  # the caller holds; MoveIt must not start moving after that
+            self._cancel_moveit(send)
+            raise
         finally:
             self.busy = False
         start = self.positions()  # now the grippers
@@ -248,6 +253,25 @@ class Robot:
             grip = m.MotionBuilder(start, self.limits, speed).move_to(target).build('grippers')
             self.play('grippers home', grip, allow_start=True, guard_limits=False,
                       should_stop=should_stop)
+
+    def _cancel_moveit(self, send) -> None:
+        """
+        Cancel the MoveIt goal of the `send` future and wait until MoveIt has let go.
+
+        Holding is not enough: a goal that is still being planned would move the arms
+        after the hold. So first stop the arms, then wait for MoveIt.
+        """
+        with interrupts.deferred():
+            self.ex.hold('cancelling the MoveIt plan')
+            if not interrupts.spin_until_done(self.node, send, 10.0):
+                self.out('  ! MoveIt did not answer; it may still move the arms')
+                return
+            handle = send.result()
+            if not handle.accepted:
+                return
+            handle.cancel_goal_async()
+            if not interrupts.spin_until_done(self.node, handle.get_result_async(), 15.0):
+                self.out('  ! MoveIt did not confirm the cancel; it may still move the arms')
 
     def stop(self, reason: str) -> None:
         self.ex.hold(reason)
@@ -300,12 +324,13 @@ class Robot:
             stop.time_from_start.nanosec = int((t_rest - int(t_rest)) * 1e9)
             msg = JointTrajectory(joint_names=names, points=[now, moving, stop])
             msg.header.stamp.sec, msg.header.stamp.nanosec = sec, int((stamp - sec) * 1e9)
-            self.ex.pubs[c].publish(msg)
+            with interrupts.deferred():
+                self.ex.pubs[c].publish(msg)
 
     def _spin_for(self, seconds: float) -> None:
         end = time.monotonic() + seconds
         while True:
-            rclpy.spin_once(self.node, timeout_sec=max(0.0, end - time.monotonic()))
+            interrupts.spin_once(self.node, timeout_sec=max(0.0, end - time.monotonic()))
             if time.monotonic() >= end:
                 return
 

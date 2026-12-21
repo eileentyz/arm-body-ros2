@@ -5,7 +5,7 @@ Pure Python (numpy, yaml; no ROS). Every *.yaml file in the library folders
 is one motion: its tunable parameters (with types and ranges), named poses
 and a list of steps. The built-in motions live in this package's motions/
 folder; motion_demo and the arm motion player both read them, so the
-YAML files are the only definition of wave, dual_arm and dance67.
+YAML files are the only definition of the gestures.
 
 File format (see motions/*.yaml for complete examples):
 

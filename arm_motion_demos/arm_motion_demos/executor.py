@@ -14,11 +14,11 @@ always means: /joint_states reached the final pose.
 import time
 
 from ament_index_python.packages import get_package_share_directory
+from arm_motion_demos import interrupts
 from arm_motion_demos import motions as m
 from moveit_msgs.msg import RobotState
 from moveit_msgs.srv import GetStateValidity
 import numpy as np
-import rclpy
 from sensor_msgs.msg import JointState
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 import xacro
@@ -91,7 +91,7 @@ class RobotExecutor:
     def spin(self, seconds):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            rclpy.spin_once(self.node, timeout_sec=0.05)
+            interrupts.spin_once(self.node, timeout_sec=0.05)
 
     # --- readiness ---------------------------------------------------------------
     def missing(self):
@@ -105,7 +105,7 @@ class RobotExecutor:
         """[] when every controller listens and /joint_states arrives, else what is missing."""
         end = time.monotonic() + timeout
         while self.missing() and time.monotonic() < end:
-            rclpy.spin_once(self.node, timeout_sec=0.1)
+            interrupts.spin_once(self.node, timeout_sec=0.1)
         return self.missing()
 
     def is_moving(self):
@@ -121,9 +121,9 @@ class RobotExecutor:
             req.robot_state = RobotState()
             req.robot_state.joint_state.name = list(m.JOINTS)
             req.robot_state.joint_state.position = [float(v) for v in motion.q[i]]
-            future = self.validity.call_async(req)
-            rclpy.spin_until_future_complete(self.node, future, timeout_sec=5.0)
-            res = future.result()
+            with interrupts.deferred():
+                future = self.validity.call_async(req)
+            res = future.result() if interrupts.spin_until_done(self.node, future, 5.0) else None
             if res is None:
                 return f'{name}: /check_state_validity did not answer'
             if not res.valid:
@@ -141,7 +141,12 @@ class RobotExecutor:
         received") and keep going, so this sends one point: the current
         position plus the stopping distance v*tau/2, reached at rest after
         tau = |v| / (0.8 * acceleration limit), clamped to the safe band.
+        A signal (Ctrl-C) during the hold waits until every controller has it.
         """
+        with interrupts.deferred():
+            self._hold(reason)
+
+    def _hold(self, reason):
         if self.state is None:
             self.log.warn(f'Not moving, nothing to hold: {reason}')
             return
@@ -160,6 +165,10 @@ class RobotExecutor:
         self.spin(0.3)  # let the messages go out before a possible shutdown
 
     def publish(self, motion, start_stamp):
+        with interrupts.deferred():  # all four controllers or none
+            self._publish(motion, start_stamp)
+
+    def _publish(self, motion, start_stamp):
         times, pos, vel, acc = motion.waypoints()
         sec = int(start_stamp)
         for c, joints in CONTROLLERS.items():
@@ -196,7 +205,7 @@ class RobotExecutor:
         last_stamp, last_wall, worst = None, time.monotonic(), 0.0
         settle_end = None
         while True:
-            rclpy.spin_once(self.node, timeout_sec=0.05)
+            interrupts.spin_once(self.node, timeout_sec=0.05)
             reason = should_stop() if should_stop else None
             if reason:
                 self.hold(reason)
