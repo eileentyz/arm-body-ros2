@@ -49,7 +49,7 @@ class FakeRobot:
 
     def live(self, names, keys, show, first_gap, repeat_gap):
         self.calls.append(('live', dict(names), first_gap, repeat_gap))
-        show('moving arm_a_joint3 +')
+        show('moving l_joint3 +')
         if 'live' in self.fail:
             raise self.fail['live']
         return 'left live control (robot within 0.010 rad of the command)'
@@ -133,21 +133,21 @@ def calls(robot, kind):
 def test_menu_shows_robot_speed_and_pose(config):
     text = run(config, FakeRobot(), ['q'])
     assert 'MORETEA ARM MOTION PLAYER' in text
-    assert 'Robot: Left arm (arm_a)' in text and 'Speed: 0.50' in text and 'at home' in text
+    assert 'Robot: Left arm (l_joint*)' in text and 'Speed: 0.50' in text and 'at home' in text
 
 
 def test_single_joint_on_the_selected_arm(config):
     robot = FakeRobot()
     run(config, robot, ['2', 'd', '3', 'q', 'n'])
     assert calls(robot, 'goto') == [('goto', 'DOF demo pose')]  # lifted off the floor first
-    assert calls(robot, 'dof') == [('dof', ('arm_b_joint3',), 0.5, 0.5)]
+    assert calls(robot, 'dof') == [('dof', ('r_joint3',), 0.5, 0.5)]
 
 
 def test_both_arms_move_the_same_joint(config):
     robot = FakeRobot(home=False)  # not at home: run from the current pose
     run(config, robot, ['3', 'd', '7', 'q', 'n'])
     assert calls(robot, 'goto') == []
-    assert calls(robot, 'dof') == [('dof', ('arm_a_gripper_joint', 'arm_b_gripper_joint'),
+    assert calls(robot, 'dof') == [('dof', ('l_joint7', 'r_joint7'),
                                     0.8, 0.5)]
 
 
@@ -176,15 +176,15 @@ def test_single_joint_from_the_dof_pose_needs_no_lift(config):
 
 
 def test_failed_motion_is_reported_and_not_sent_home(config):
-    robot = FakeRobot(home=False, fail={'arm_a_joint3': Aborted('arm_a_joint3: deviated 0.3 rad')})
+    robot = FakeRobot(home=False, fail={'l_joint3': Aborted('l_joint3: deviated 0.3 rad')})
     text = run(config, robot, ['d', '3', 'q', 'n'])
-    assert 'Motion failed and was stopped: arm_a_joint3: deviated 0.3 rad' in text
+    assert 'Motion failed and was stopped: l_joint3: deviated 0.3 rad' in text
     assert 'Press H' in text and not calls(robot, 'home')
 
 
 def test_refused_motion_is_reported_and_menu_continues(config):
-    robot = FakeRobot(home=False, fail={'arm_a_joint5': m.MotionError('every direction '
-                                                                      'would collide')})
+    robot = FakeRobot(home=False, fail={
+        'l_joint5': m.MotionError('every direction would collide')})
     text = run(config, robot, ['d', '5', 'd', '1', 'q', 'n'])
     assert 'Not moved: every direction would collide' in text
     assert len(calls(robot, 'dof')) == 2
@@ -193,11 +193,11 @@ def test_refused_motion_is_reported_and_menu_continues(config):
 def test_stop_request_is_reported(config):
     robot = FakeRobot(home=False)
     text = run(config, robot, ['d', '1', 'q', 'n'], should_stop=lambda: 'stopped by the user')
-    assert 'Stopped: arm_a_joint1: stopped by the user' in text and 'press H' in text
+    assert 'Stopped: l_joint1: stopped by the user' in text and 'press H' in text
 
 
 def test_ctrl_c_during_a_motion_holds_the_robot(config):
-    robot = FakeRobot(home=False, fail={'arm_a_joint1': KeyboardInterrupt()})
+    robot = FakeRobot(home=False, fail={'l_joint1': KeyboardInterrupt()})
     text = run(config, robot, ['d', '1', 'q', 'n'])
     assert calls(robot, 'stop') == [('stop', 'interrupted (Ctrl-C)')]
     assert 'Stopped (Ctrl-C)' in text
@@ -247,11 +247,11 @@ def test_live_control_runs_in_raw_mode_with_every_joint(config):
     robot, term = FakeRobot(home=False), FakeTerminal()
     text = run(config, robot, ['3', 'j', 'q', 'n'], terminal=term)
     (_, names, first, repeat), = calls(robot, 'live')
-    assert names['joint3'] == ['arm_a_joint3', 'arm_b_joint3'] and len(names) == 7
+    assert names['joint3'] == ['l_joint3', 'r_joint3'] and len(names) == 7
     assert (first, repeat) == (config.first_gap, config.repeat_gap)
     assert term.raw_entered == 1 and 'LIVE CONTROL  Both arms' in text
     assert 'E / D  joint3' in text and 'Done: left live control' in text
-    assert term.lines[-1].endswith('| moving arm_a_joint3 +') and ' Q+0 ' in term.lines[-1]
+    assert term.lines[-1].endswith('| moving l_joint3 +') and ' Q+0 ' in term.lines[-1]
 
 
 def test_live_control_from_home_offers_to_lift_first(config):
@@ -303,7 +303,7 @@ def test_terminal_reads_single_keys_without_enter_on_a_pty():
 
 
 def test_hang_up_during_a_motion_holds_and_ends_without_questions(config):
-    robot = FakeRobot(home=False, fail={'arm_a_joint1': HangUp()})
+    robot = FakeRobot(home=False, fail={'l_joint1': HangUp()})
     with pytest.raises(HangUp):
         run(config, robot, ['d', '1', 'q', 'n'])
     assert calls(robot, 'stop') == [('stop', 'player ending')] and not calls(robot, 'home')
@@ -355,7 +355,7 @@ def test_the_selected_arm_waves(config):
     run(config, robot, ['2', 'm', '3', '', 'q'])
     (_, _, motion), = calls(robot, 'play')
     moved = np.ptp(motion.q, axis=0)
-    assert moved[m.INDEX['arm_b_joint1']] > 1.0 and moved[m.INDEX['arm_a_joint1']] == 0.0
+    assert moved[m.INDEX['r_joint2']] > 1.0 and moved[m.INDEX['l_joint2']] == 0.0
 
 
 def test_not_at_home_goes_home_first(config):

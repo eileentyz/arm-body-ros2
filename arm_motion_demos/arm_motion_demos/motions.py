@@ -7,8 +7,8 @@ for all 14 joints. The gestures themselves (wave, dual_arm, dance67) are YAML
 files built with these primitives by motion_library.
 
 Safety rules applied by validate():
-- positions stay at least LIMIT_MARGIN inside every URDF limit (home sits
-  exactly on that margin for the limits at 0, which jam in Gazebo when held);
+- positions stay at least LIMIT_MARGIN inside every limit (a joint held exactly
+  on its URDF limit jams in Gazebo);
 - velocities stay within the URDF limits;
 - accelerations stay within MoveIt's joint_limits.yaml.
 """
@@ -17,14 +17,14 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-ARM_A = [f'arm_a_joint{i}' for i in range(1, 7)]
-ARM_B = [f'arm_b_joint{i}' for i in range(1, 7)]
-GRIPPERS = ['arm_a_gripper_joint', 'arm_b_gripper_joint']
-JOINTS = ARM_A + ARM_B + GRIPPERS
+LEFT_ARM = [f'l_joint{i}' for i in range(1, 7)]
+RIGHT_ARM = [f'r_joint{i}' for i in range(1, 7)]
+GRIPPERS = ['l_joint7', 'r_joint7']
+JOINTS = LEFT_ARM + RIGHT_ARM + GRIPPERS
 INDEX = {j: i for i, j in enumerate(JOINTS)}
 
 DT = 0.01             # s, sample period of a motion
-LIMIT_MARGIN = 0.01   # rad, kept from every URDF position limit
+LIMIT_MARGIN = 0.01   # rad, kept from every position limit
 # Fractions of the velocity / acceleration limits used at speed 1.0. Moves can
 # be sped up ~1.4x before validate() refuses them; oscillations (whose ramps add
 # ~12 % to the peak acceleration) only ~1.1x.
@@ -57,9 +57,10 @@ class Limits:
 
 def parse_limits(urdf_xml, joint_limits):
     """
-    Combine URDF position/velocity limits with MoveIt accelerations.
+    Combine URDF position/velocity limits with MoveIt's joint_limits.yaml.
 
-    `joint_limits` is the parsed joint_limits.yaml (dict).
+    `joint_limits` is the parsed file (dict). It gives the accelerations and may
+    narrow (never widen) a joint's position range, as it does for the fingers.
     """
     urdf = {}
     for joint in ET.fromstring(urdf_xml).findall('joint'):  # not ros2_control's
@@ -72,10 +73,13 @@ def parse_limits(urdf_xml, joint_limits):
         raise MotionError(f'URDF has no limits for {missing}')
     lower, upper, vel, acc = [], [], [], []
     for j in JOINTS:
-        lower.append(float(urdf[j].get('lower')))
-        upper.append(float(urdf[j].get('upper')))
-        vel.append(float(urdf[j].get('velocity')))
         entry = yaml_limits.get(j, {})
+        lo, hi = float(urdf[j].get('lower')), float(urdf[j].get('upper'))
+        if entry.get('has_position_limits'):
+            lo, hi = max(lo, entry['min_position']), min(hi, entry['max_position'])
+        lower.append(lo)
+        upper.append(hi)
+        vel.append(float(urdf[j].get('velocity')))
         if not entry.get('has_acceleration_limits'):
             raise MotionError(f'joint_limits.yaml has no acceleration limit for {j}')
         acc.append(float(entry['max_acceleration']))
@@ -89,8 +93,8 @@ def parse_home(srdf_xml):
         states[(state.get('group'), state.get('name'))] = {
             j.get('name'): float(j.get('value')) for j in state.iter('joint')}
     home = {}
-    for key in (('both_arms', 'home'), ('gripper_a', 'closed'),
-                ('gripper_b', 'closed')):
+    for key in (('both_arms', 'home'), ('left_gripper', 'closed'),
+                ('right_gripper', 'closed')):
         if key not in states:
             raise MotionError(f'SRDF has no group_state {key[1]!r} for {key[0]}')
         home.update(states[key])
@@ -100,13 +104,13 @@ def parse_home(srdf_xml):
     return np.array([home[j] for j in JOINTS])
 
 
-def pose(home, arm_a=None, arm_b=None, grippers=None):
+def pose(home, left_arm=None, right_arm=None, grippers=None):
     """Home with the given arm (6 values) and gripper (2 values) overrides."""
     q = np.array(home, float)
-    if arm_a is not None:
-        q[0:6] = arm_a
-    if arm_b is not None:
-        q[6:12] = arm_b
+    if left_arm is not None:
+        q[0:6] = left_arm
+    if right_arm is not None:
+        q[6:12] = right_arm
     if grippers is not None:
         q[12:14] = grippers
     return q

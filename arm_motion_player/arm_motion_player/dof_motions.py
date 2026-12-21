@@ -19,7 +19,7 @@ MIN_SWING = 0.05  # rad: a side with less room than this is skipped
 
 @dataclass
 class Side:
-    label: str          # e.g. 'arm_a_joint3 to +0.50 rad'
+    label: str          # e.g. 'l_joint3 to +0.50 rad'
     target: np.ndarray  # full 14-joint pose at the far end of the swing
     swing: float        # rad actually moved (after clipping)
 

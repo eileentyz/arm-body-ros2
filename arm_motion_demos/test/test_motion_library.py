@@ -1,11 +1,10 @@
-"""YAML motion library: same trajectories as the old Python, file checks, discovery."""
+"""YAML motion library: file checks, joint groups, discovery."""
 import math
 from pathlib import Path
 import textwrap
 
 from arm_motion_demos import motion_library as ml
 from arm_motion_demos import motions as m
-import legacy_gestures as legacy
 import numpy as np
 import pytest
 
@@ -17,15 +16,15 @@ SOURCE = Path(__file__).resolve().parents[1] / 'motions'
 
 @pytest.fixture(scope='module')
 def limits():
-    urdf = xacro.process_file(share('arm_body_description') +
-                              '/urdf/arm_body.urdf.xacro').toxml()
+    urdf = xacro.process_file(share('arm_body_v2_description') +
+                              '/urdf/arm_body_v2.urdf.xacro').toxml()
     with open(share('arm_body_moveit_config') + '/config/joint_limits.yaml') as f:
         return m.parse_limits(urdf, yaml.safe_load(f))
 
 
 @pytest.fixture(scope='module')
 def home():
-    with open(share('arm_body_moveit_config') + '/config/arm_body.srdf') as f:
+    with open(share('arm_body_moveit_config') + '/config/arm_body_v2.srdf') as f:
         return m.parse_home(f.read())
 
 
@@ -36,33 +35,7 @@ def library(home, limits):
     return lib
 
 
-# --- the YAML files are the old gestures, sample for sample ------------------------------
-CASES = [
-    ('wave', {}, lambda h, lim, s: legacy.wave(h, lim, speed=s)),
-    ('wave', {'arm': 'arm_b', 'repetitions': 5},
-     lambda h, lim, s: legacy.wave(h, lim, 5, s, 'arm_b')),
-    ('wave', {'repetitions': 1}, lambda h, lim, s: legacy.wave(h, lim, 1, s)),
-    ('dual_arm', {}, lambda h, lim, s: legacy.dual_arm(h, lim, speed=s)),
-    ('dual_arm', {'repetitions': 4}, lambda h, lim, s: legacy.dual_arm(h, lim, 4, s)),
-    ('dance67', {}, lambda h, lim, s: legacy.dance67(h, lim, speed=s)),
-    ('dance67', {'tempo': 40.0, 'amplitude': 0.3, 'repetitions': 2},
-     lambda h, lim, s: legacy.dance67(h, lim, 2, 40.0, 0.3, s)),
-    ('dance67', {'tempo': 20.0, 'amplitude': 0.05, 'repetitions': 1},
-     lambda h, lim, s: legacy.dance67(h, lim, 1, 20.0, 0.05, s)),
-]
-
-
-@pytest.mark.parametrize('speed', [0.3, 0.5, 1.0, 1.1])
-@pytest.mark.parametrize('name,values,old', CASES)
-def test_yaml_builds_exactly_the_old_python_gesture(library, home, limits, name, values, old,
-                                                    speed):
-    new, ref = library[name].build(home, limits, values, speed), old(home, limits, speed)
-    assert new.q.shape == ref.q.shape
-    assert np.array_equal(new.q, ref.q)  # bit for bit
-    assert new.phases == ref.phases      # same labels at the same times
-    assert new.name == ref.name
-
-
+# --- the shipped files ------------------------------------------------------------------
 def test_installed_and_source_motions_are_the_same_files():
     installed = ml.builtin_folder()
     names = sorted(p.name for p in SOURCE.glob('*.yaml'))
@@ -80,7 +53,7 @@ def test_every_motion_has_a_title_description_and_documented_parameters(library)
             assert p.hint, f'{spec.name}.{p.name} has no help text'
     tempo = library['dance67'].parameters['tempo']
     assert tempo.describe() == 'tempo=54.0 bpm (10..200)'
-    assert library['wave'].parameters['arm'].describe() == 'arm=arm_a (arm_a|arm_b)'
+    assert library['wave'].parameters['arm'].describe() == 'arm=left (left|right)'
 
 
 def test_resolve_fills_in_defaults_and_checks_values(library):
@@ -105,13 +78,13 @@ GOOD = """
       nods: {type: int, default: 2, min: 1, max: 5, help: number of nods}
       depth: {type: float, default: 0.2, min: 0.05, max: 0.4, unit: rad, help: nod size}
     poses:
-      forward: {both_arms: [0.0, -1.57, 0.0, 0.0, 1.57, 0.01], grippers: 0.3}
+      forward: {both_arms: [-1.57, 0.0, 0.0, 0.0, 1.57, 0.0], grippers: -0.3}
     steps:
       - move: forward
         label: forward
       - repeat: nods
         steps:
-          - oscillate: {amplitude: {arm_a_joint5: depth, arm_b_joint5: depth / 2}, cycles: 1}
+          - oscillate: {amplitude: {l_joint5: depth, r_joint5: depth / 2}, cycles: 1}
             label: "nod {i}/{nods}"
       - hold: 0.5
       - move: home
@@ -125,12 +98,12 @@ def test_a_new_motion_file_builds_and_validates(tmp_path, home, limits):
     assert m.validate(motion, limits) == []
     assert [text for _, text in motion.phases] == ['forward', 'nod 1/3', 'nod 2/3', 'nod 3/3',
                                                    'back']
-    i, j = m.INDEX['arm_a_joint5'], m.INDEX['arm_b_joint5']
+    i, j = m.INDEX['l_joint5'], m.INDEX['r_joint5']
     swing = np.ptp(motion.q[:, [i, j]], axis=0)
-    assert swing[1] < swing[0]  # depth / 2 on arm_b
+    assert swing[1] < swing[0]  # depth / 2 on the right arm
     assert motion.q[-1] == pytest.approx(home)
-    grip = motion.q[:, m.INDEX['arm_a_gripper_joint']]
-    assert grip.max() == pytest.approx(0.3)  # one value for both grippers
+    grip = motion.q[:, m.INDEX['l_joint7']]
+    assert grip.min() == pytest.approx(-0.3)  # one value for both grippers
 
 
 def test_library_discovers_files_and_skips_broken_ones(tmp_path, home, limits):
@@ -175,12 +148,12 @@ def test_invalid_motion_files_are_explained(tmp_path, home, limits, change, matc
 
 
 @pytest.mark.parametrize('change,match', [
-    (lambda s: s.replace('[0.0, -1.57, 0.0, 0.0, 1.57, 0.01]', '[0.0, -1.57]'), 'needs 6'),
+    (lambda s: s.replace('[-1.57, 0.0, 0.0, 0.0, 1.57, 0.0]', '[0.0, -1.57]'), 'needs 6'),
     (lambda s: s.replace('both_arms:', 'both_legs:'), 'unknown joint or group'),
-    (lambda s: s.replace('arm_a_joint5: depth', 'arm_a_joint5: dpeth'), "unknown name 'dpeth'"),
-    (lambda s: s.replace('arm_a_joint5: depth', 'arm_a_joint5: __import__("os")'),
+    (lambda s: s.replace('l_joint5: depth', 'l_joint5: dpeth'), "unknown name 'dpeth'"),
+    (lambda s: s.replace('l_joint5: depth', 'l_joint5: __import__("os")'),
      'not a supported expression'),
-    (lambda s: s.replace('arm_a_joint5: depth', 'arm_a_joint5: depth / 0'), 'division'),
+    (lambda s: s.replace('l_joint5: depth', 'l_joint5: depth / 0'), 'division'),
     (lambda s: s.replace('"nod {i}/{nods}"', '"nod {j}"'), 'cannot fill in'),
     (lambda s: s.replace('- repeat: nods', '- repeat: 0'), 'whole number'),
     (lambda s: s.replace('- hold: 0.5', '- hold: -1'), 'must be positive'),
@@ -191,7 +164,7 @@ def test_invalid_values_are_explained_with_their_place(tmp_path, home, limits, c
 
 
 def test_errors_name_the_file_and_the_place(tmp_path, home, limits):
-    bad = GOOD.replace('arm_a_joint5: depth', 'arm_a_joint5: dpeth')
+    bad = GOOD.replace('l_joint5: depth', 'l_joint5: dpeth')
     with pytest.raises(m.MotionError) as e:
         ml.load_motion(write(tmp_path, bad, 'nod.yaml')).build(home, limits)
     assert str(e.value).startswith('nod.yaml: steps[1].steps[0].oscillate.amplitude')
@@ -215,7 +188,7 @@ def test_unsupported_expressions_are_refused(text):
 def test_choice_parameters_fill_in_joint_names(tmp_path, home, limits):
     text = """
         parameters:
-          side: {type: choice, default: arm_b, choices: [arm_a, arm_b], help: which arm}
+          side: {type: choice, default: r, choices: [l, r], help: which arm}
         poses:
           out: {"{side}_joint1": 0.5}
         steps:
@@ -224,6 +197,21 @@ def test_choice_parameters_fill_in_joint_names(tmp_path, home, limits):
     """
     spec = ml.load_motion(write(tmp_path, text, 'reach.yaml'))
     assert spec.name == 'reach'  # from the file name
-    for side in ('arm_a', 'arm_b'):
+    for side in ('l', 'r'):
         q = spec.build(home, limits, {'side': side}).q
         assert q[:, m.INDEX[f'{side}_joint1']].max() == pytest.approx(0.5)
+
+
+def test_gripper_groups(tmp_path, home, limits):
+    text = """
+        poses:
+          one: {left_gripper: -0.5}
+          both: {grippers: [-0.2, -0.4]}
+        steps:
+          - move: one
+          - move: both
+          - move: home
+    """
+    q = ml.load_motion(write(tmp_path, text, 'grip.yaml')).build(home, limits).q
+    assert q[:, m.INDEX['l_joint7']].min() == pytest.approx(-0.5)
+    assert q[:, m.INDEX['r_joint7']].min() == pytest.approx(-0.4)

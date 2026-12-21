@@ -26,7 +26,7 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 AT_HOME = 0.01      # rad: every joint this close to home counts as "at home"
 START_MATCH = 0.03  # rad: a plan must start this close to the measured pose
-SETTLE_SLACK = 0.003  # rad: Gazebo settles up to ~1 mrad off a command (e.g. 0.0097 for 0.01)
+SETTLE_SLACK = 0.003  # rad: Gazebo settles up to ~1 mrad off a command
 
 
 class PlainLog:
@@ -88,9 +88,9 @@ class Robot:
         """
         Measured pose to plan from, nudged into the safe band if it is just outside.
 
-        Gazebo holds a joint commanded to 0.01 rad (home, 0.01 inside a limit at 0)
-        at about 0.0097. Planning from that exact value would put the plan's first
-        point outside the safe band, so joints within SETTLE_SLACK of the band are
+        Gazebo settles up to ~1 mrad off a command. For a joint resting on the edge of
+        the safe band, planning from the measured value could put the plan's first
+        point outside it, so joints within SETTLE_SLACK of the band are
         planned from the band edge. Further outside is a real problem: left alone,
         so validation refuses it (go home first).
         """

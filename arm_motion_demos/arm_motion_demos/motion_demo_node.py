@@ -35,7 +35,7 @@ class MotionDemo(Node):
         self.declare_parameter('sequence', ['wave', 'dual_arm', 'dance67'])
         self.declare_parameter('speed', 1.0)
         self.declare_parameter('repetitions', 0)        # 0 = each gesture's default
-        self.declare_parameter('wave_arm', 'arm_a')
+        self.declare_parameter('wave_arm', 'left')
         self.declare_parameter('dance_tempo', 54.0)     # beats/min, sim time
         self.declare_parameter('dance_amplitude', 0.25)  # rad of forearm tilt
         self.declare_parameter('collision_check', True)

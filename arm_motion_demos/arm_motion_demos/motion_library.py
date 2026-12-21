@@ -15,18 +15,18 @@ File format (see motions/*.yaml for complete examples):
     parameters:                      # optional; each needs a default
       repetitions: {type: int, default: 3, min: 1, max: 20, help: ...}
       tempo: {type: float, default: 54.0, min: 10, max: 200, unit: bpm}
-      arm: {type: choice, default: arm_a, choices: [arm_a, arm_b]}
+      arm: {type: choice, default: left, choices: [left, right]}
     poses:                           # home (the SRDF pose) plus these changes
       hand_up:
-        "{arm}": [1.3, -1.57, -1.2, -0.3, 1.57, 0.01]   # joint1..joint6
-        "{arm}_gripper_joint": 0.6
+        "{arm}_arm": [0.0, -1.4, 0.0, -1.6, 1.57, 0.0]   # joint1..joint6
+        "{arm}_gripper": -0.6
     steps:
       - move: hand_up                # a pose name, or home
         label: "{arm}: raise hand"   # optional, {parameter} replaced
         duration: 2.0                # optional, s at speed 1.0
       - oscillate:
-          amplitude: {"{arm}": [0, 0, 0.25, 0.2, 0.25, 0]}
-          phase: {arm_b: pi}         # optional, rad
+          amplitude: {"{arm}_arm": [0, 0, 0, 0.3, 0, 0]}
+          phase: {right_arm: pi}         # optional, rad
           period: 2 * 60 / tempo     # optional, s; default: fastest within the limits
           cycles: repetitions
           max_acceleration: 0.85     # optional, share of the acceleration limits
@@ -36,9 +36,10 @@ File format (see motions/*.yaml for complete examples):
         steps: [...]
 
 Joints are named in pose and amplitude/phase tables by full joint name
-(arm_a_joint2), by arm (arm_a, arm_b, both_arms: six values for joint1..joint6,
-or one value for all six) or grippers ([arm_a, arm_b], or one value). Keys
-may contain {parameter}. Numbers may be expressions of the parameters with
+(l_joint2), by arm (left_arm, right_arm, both_arms: six values for joint1..joint6,
+or one value for all six), by gripper (left_gripper, right_gripper) or grippers
+([left, right], or one value). Grippers open towards negative angles. Keys may
+contain {parameter}. Numbers may be expressions of the parameters with
 + - * / **, parentheses, pi, abs/min/max/sqrt.
 
 A motion must start and end at home, and must pass validate() (limits,
@@ -55,8 +56,9 @@ from arm_motion_demos import motions as m
 import numpy as np
 import yaml
 
-ARMS = ('arm_a', 'arm_b')
-ARM_JOINTS = {'arm_a': m.ARM_A, 'arm_b': m.ARM_B, 'both_arms': None}
+JOINT_GROUPS = {  # group name in a motion file -> joints, one value each
+    'left_arm': m.LEFT_ARM, 'right_arm': m.RIGHT_ARM, 'both_arms': m.LEFT_ARM + m.RIGHT_ARM,
+    'left_gripper': m.GRIPPERS[:1], 'right_gripper': m.GRIPPERS[1:]}
 TOP_KEYS = {'name', 'title', 'description', 'parameters', 'poses', 'steps'}
 PARAM_KEYS = {'type', 'default', 'min', 'max', 'choices', 'help', 'unit'}
 OSC_KEYS = {'amplitude', 'phase', 'period', 'cycles', 'max_acceleration', 'too_fast'}
@@ -215,8 +217,10 @@ def _joint_values(table, names: Dict[str, Any], where: str) -> Dict[int, float]:
     for raw_key, value in table.items():
         key = _format(raw_key, names, f'{where} key')
         here = f'{where}.{key}'
-        if key in ARM_JOINTS:
-            joints = m.ARM_A + m.ARM_B if key == 'both_arms' else ARM_JOINTS[key]
+        if key in ('left_gripper', 'right_gripper'):
+            joints, values = JOINT_GROUPS[key], [evaluate(value, names, here)]
+        elif key in JOINT_GROUPS:
+            joints = JOINT_GROUPS[key]
             values = value if isinstance(value, list) else [value] * 6
             if len(values) != 6:
                 raise MotionFileError(f'{here}: needs 6 values (joint1..joint6), '
@@ -226,13 +230,14 @@ def _joint_values(table, names: Dict[str, Any], where: str) -> Dict[int, float]:
             joints = m.GRIPPERS
             values = value if isinstance(value, list) else [value] * 2
             if len(values) != 2:
-                raise MotionFileError(f'{here}: needs 2 values (arm_a, arm_b)')
+                raise MotionFileError(f'{here}: needs 2 values (left, right)')
             values = [evaluate(v, names, here) for v in values]
         elif key in m.INDEX:
             joints, values = [key], [evaluate(value, names, here)]
         else:
             raise MotionFileError(f'{here}: unknown joint or group (use a joint name, '
-                                  'arm_a, arm_b, both_arms or grippers)')
+                                  'left_arm, right_arm, both_arms, left_gripper, '
+                                  'right_gripper or grippers)')
         for j, v in zip(joints, values):
             out[m.INDEX[j]] = v
     return out

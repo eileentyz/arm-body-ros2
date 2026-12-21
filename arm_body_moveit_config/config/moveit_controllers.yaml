@@ -2,42 +2,42 @@ moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControll
 
 moveit_simple_controller_manager:
   controller_names:
-    - arm_a_controller
-    - arm_b_controller
-    - gripper_a_controller
-    - gripper_b_controller
+    - left_arm_controller
+    - right_arm_controller
+    - left_gripper_controller
+    - right_gripper_controller
 
-  arm_a_controller:
+  left_arm_controller:
     type: FollowJointTrajectory
     action_ns: follow_joint_trajectory
     default: true
     joints:
-      - arm_a_joint1
-      - arm_a_joint2
-      - arm_a_joint3
-      - arm_a_joint4
-      - arm_a_joint5
-      - arm_a_joint6
-  arm_b_controller:
+      - l_joint1
+      - l_joint2
+      - l_joint3
+      - l_joint4
+      - l_joint5
+      - l_joint6
+  right_arm_controller:
     type: FollowJointTrajectory
     action_ns: follow_joint_trajectory
     default: true
     joints:
-      - arm_b_joint1
-      - arm_b_joint2
-      - arm_b_joint3
-      - arm_b_joint4
-      - arm_b_joint5
-      - arm_b_joint6
-  gripper_a_controller:
+      - r_joint1
+      - r_joint2
+      - r_joint3
+      - r_joint4
+      - r_joint5
+      - r_joint6
+  left_gripper_controller:
     type: FollowJointTrajectory
     action_ns: follow_joint_trajectory
     default: true
     joints:
-      - arm_a_gripper_joint
-  gripper_b_controller:
+      - l_joint7
+  right_gripper_controller:
     type: FollowJointTrajectory
     action_ns: follow_joint_trajectory
     default: true
     joints:
-      - arm_b_gripper_joint
+      - r_joint7

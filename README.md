@@ -5,7 +5,7 @@ Dual-arm robot (two 6-DOF arms + grippers on an aluminium-extrusion body), gener
 ![Arm A kinematic chain](docs/arm_chain.png)
 
 ## Demos
-Recorded in Gazebo Harmonic (real speed; the dual-arm routine at 1.5x). Play them yourself
+The **v2** robot, recorded in Gazebo Harmonic (real speed; the dual-arm routine at 1.5x). Play them yourself
 with `arm_motion_player/run.sh`, menu **M**.
 
 | Wave | Dual-arm routine | 67 dance |
@@ -32,9 +32,9 @@ Full setup, commands and joint reference: **[docs/RUN_GUIDE.md](docs/RUN_GUIDE.m
 |---|---|
 | `arm_body_description/` | ROS 2 package: URDF/xacro, meshes, controllers, launch files |
 | `docs/RUN_GUIDE.md` | Install, build, RViz, Gazebo, joint/controller reference, troubleshooting |
-| `arm_body_moveit_config/` | MoveIt 2 configuration: mock demo and MoveIt on Gazebo ([README](arm_body_moveit_config/README.md)) |
-| `arm_motion_demos/` | Gesture demos (wave, dual-arm, 67 dance) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
-| `arm_motion_player/` | One-command menu (`./run.sh`): starts Gazebo + MoveIt, single-joint demos, live keyboard control, the motion library ([README](arm_motion_player/README.md)) |
+| `arm_body_moveit_config/` | MoveIt 2 configuration for **v2**: mock demo and MoveIt on Gazebo ([README](arm_body_moveit_config/README.md)) |
+| `arm_motion_demos/` | Gesture demos for **v2** (wave, dual-arm, 67 dance) as YAML motion files, sequences, tests, video recording ([README](arm_motion_demos/README.md)) |
+| `arm_motion_player/` | One-command menu for **v2** (`./run.sh`): starts Gazebo + MoveIt, single-joint demos, live keyboard control, the motion library ([README](arm_motion_player/README.md)) |
 | `v2/` | **v2** from Fusion "Body + Arm v8": package `arm_body_v2_description`, see [v2/README.md](v2/README.md) |
 
 ## Key facts

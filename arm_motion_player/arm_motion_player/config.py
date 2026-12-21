@@ -29,7 +29,7 @@ class Config:
     tracking_tolerance: float
     first_gap: float              # s, live control: key released (no repeat yet)
     repeat_gap: float             # s, live control: key released (repeating)
-    arms: Dict[str, str]          # 'left' -> 'arm_a'
+    arms: Dict[str, str]          # 'left' -> 'l'
     joints: List[JointInfo]
     dof_pose: Dict[str, float]    # short joint name -> rad, applied to both arms
     motion_folders: List[Path]    # extra motion library folders
@@ -37,7 +37,7 @@ class Config:
     logs_dir: Path
 
     def joint_name(self, arm: str, short: str) -> str:
-        """Full joint name, e.g. ('left', 'joint3') -> 'arm_a_joint3'."""
+        """Full joint name, e.g. ('left', 'joint3') -> 'l_joint3'."""
         info = {j.short: j for j in self.joints}[short]
         return f'{self.arms[arm]}_{info.suffix}'
 

@@ -74,7 +74,7 @@
     <model name="demo_camera">
       <static>true</static>
       <!-- front three-quarter view: 1.8 m from the chest (0.15, -0.065, 0.48), 35 deg towards
-           arm_a's side and 8 deg above, so arms pointing forward are not seen end-on. Frames
+           the r_ arm's side and 8 deg above, so arms pointing forward are not seen end-on. Frames
            the floor at the robot, hands raised to ~0.95 m and both arms out to the sides. -->
       <pose>1.610 0.957 0.731 0 0.140 -2.531</pose>
       <link name="link">

@@ -43,8 +43,8 @@ class Checker(Node):
         self.samples = []
         self.results = []
         self.create_subscription(JointState, '/joint_states', self.on_joint_state, 50)
-        self.arm_a = self.create_publisher(JointTrajectory, '/arm_a_controller/joint_trajectory',
-                                           10)
+        self.left_pub = self.create_publisher(
+            JointTrajectory, '/left_arm_controller/joint_trajectory', 10)
         self.scene = self.create_client(ApplyPlanningScene, '/apply_planning_scene')
 
     def on_joint_state(self, msg):
@@ -150,8 +150,8 @@ class Checker(Node):
         sent = []
 
         def ctrl_c(proc):
-            # arm_a_joint3 only gets below -1.3 while the dance oscillates
-            if not sent and self.latest[m.INDEX['arm_a_joint3']] < -1.3:
+            # l_joint3 only gets below -1.3 while the dance oscillates
+            if not sent and self.latest[m.INDEX['l_joint3']] < -1.3:
                 os.killpg(proc.pid, signal.SIGINT)
                 sent.append(True)
         code, q, out = self.run_demo({'sequence': '[dance67]', 'repetitions': '20'},
@@ -178,12 +178,12 @@ class Checker(Node):
         sent = []
 
         def interfere(proc):
-            # arm_a reached the waving pose: another command freezes it mid-wave
-            if not sent and self.latest[m.INDEX['arm_a_joint1']] > 1.25:
-                q = [float(self.latest[m.INDEX[j]]) for j in m.ARM_A]
+            # the left arm reached the waving pose: another command freezes it mid-wave
+            if not sent and self.latest[m.INDEX['l_joint2']] < -1.35:
+                q = [float(self.latest[m.INDEX[j]]) for j in m.LEFT_ARM]
                 point = JointTrajectoryPoint(positions=q, velocities=[0.0] * 6)
                 point.time_from_start.nanosec = 500_000_000
-                self.arm_a.publish(JointTrajectory(joint_names=m.ARM_A, points=[point]))
+                self.left_pub.publish(JointTrajectory(joint_names=m.LEFT_ARM, points=[point]))
                 sent.append(True)
         code, q, out = self.run_demo({'sequence': '[wave]', 'repetitions': '6'},
                                      during=interfere)
@@ -202,8 +202,8 @@ class Checker(Node):
         box.header.frame_id = 'world'
         box.primitives = [SolidPrimitive(type=SolidPrimitive.BOX, dimensions=[0.1, 0.1, 0.1])]
         box.primitive_poses = [Pose()]
-        box.primitive_poses[0].position.x, box.primitive_poses[0].position.y = 0.12, 0.35
-        box.primitive_poses[0].position.z = 0.8  # where arm_a's waving hand goes
+        box.primitive_poses[0].position.x, box.primitive_poses[0].position.y = 0.04, -0.5
+        box.primitive_poses[0].position.z = 0.7  # where the left arm's waving hand goes
         box.operation = CollisionObject.ADD
 
         def apply(obj):
@@ -242,17 +242,17 @@ def main():
             reps = {'repetitions': '1'} if args.quick else {}
             node.dry_run()
             node.invalid()
-            node.gesture('wave arm_a', {'sequence': '[wave]', **reps},
-                         [('arm_a_joint1', 1.2), ('arm_a_joint3', 0.4)])
-            node.gesture('wave arm_b', {'sequence': '[wave]', 'wave_arm': 'arm_b', **reps},
-                         [('arm_b_joint1', 1.2), ('arm_b_joint3', 0.4)])
+            node.gesture('wave left', {'sequence': '[wave]', **reps},
+                         [('l_joint2', 1.3), ('l_joint4', 1.6)])
+            node.gesture('wave right', {'sequence': '[wave]', 'wave_arm': 'right', **reps},
+                         [('r_joint2', 1.3), ('r_joint4', 1.6)])
             node.gesture('dual_arm', {'sequence': '[dual_arm]', **reps},
-                         [('arm_a_joint2', 2.5), ('arm_b_joint2', 2.5), ('arm_a_joint1', 1.2)])
+                         [('l_joint1', 2.5), ('r_joint1', 2.5), ('l_joint2', 1.4)])
             node.gesture('dance67', {'sequence': '[dance67]', **reps},
-                         [('arm_a_joint3', 1.4), ('arm_b_joint3', 1.4)])
+                         [('l_joint3', 1.4), ('r_joint3', 1.4)])
             if not (args.quick or args.skip_sequence):
                 node.gesture('sequence', {'sequence': '[home, wave, dual_arm, dance67, home]'},
-                             [('arm_a_joint1', 1.2), ('arm_b_joint3', 1.4)])
+                             [('l_joint2', 1.3), ('r_joint3', 1.4)])
             node.interrupt()
             node.conflicting_command()
             node.obstacle()

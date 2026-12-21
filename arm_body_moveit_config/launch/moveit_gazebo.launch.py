@@ -1,7 +1,7 @@
 """Gazebo simulation + MoveIt in one command.
 
 Refuses to start if a controller_manager or move_group (e.g. the mock demo) is already
-running, then starts the unchanged arm_body_description/gazebo.launch.py and attaches
+running, then starts the unchanged arm_body_v2_description/gazebo.launch.py and attaches
 MoveIt to its controllers via move_group_gazebo.launch.py.
 """
 import os
@@ -19,7 +19,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     description_launch = os.path.join(
-        get_package_share_directory('arm_body_description'), 'launch', 'gazebo.launch.py')
+        get_package_share_directory('arm_body_v2_description'), 'launch', 'gazebo.launch.py')
     moveit_launch = os.path.join(
         get_package_share_directory('arm_body_moveit_config'), 'launch',
         'move_group_gazebo.launch.py')

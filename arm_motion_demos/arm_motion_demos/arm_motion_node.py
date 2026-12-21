@@ -10,15 +10,15 @@ class ArmMotionNode(Node):
     def __init__(self):
         super().__init__('arm_motion_node')
 
-        self.arm_a_pub = self.create_publisher(
+        self.left_pub = self.create_publisher(
             JointTrajectory,
-            '/arm_a_controller/joint_trajectory',
+            '/left_arm_controller/joint_trajectory',
             10
         )
 
-        self.arm_b_pub = self.create_publisher(
+        self.right_pub = self.create_publisher(
             JointTrajectory,
-            '/arm_b_controller/joint_trajectory',
+            '/right_arm_controller/joint_trajectory',
             10
         )
 
@@ -48,8 +48,8 @@ class ArmMotionNode(Node):
         """Wait until both controllers subscribe and /joint_states arrives."""
         end = time.monotonic() + timeout
         while time.monotonic() < end:
-            if (self.arm_a_pub.get_subscription_count() > 0
-                    and self.arm_b_pub.get_subscription_count() > 0
+            if (self.left_pub.get_subscription_count() > 0
+                    and self.right_pub.get_subscription_count() > 0
                     and self.joint_positions):
                 return True
             rclpy.spin_once(self, timeout_sec=0.1)
@@ -64,7 +64,7 @@ class ArmMotionNode(Node):
         that does not arrive (the Gazebo controllers do not check goals).
         """
         targets = {}
-        for prefix in ('arm_a', 'arm_b'):
+        for prefix in ('l', 'r'):
             targets.update(zip(self.joint_names(prefix), positions))
         end = time.monotonic() + timeout
         while time.monotonic() < end:
@@ -81,16 +81,13 @@ class ArmMotionNode(Node):
         return False
 
     def move_both(self, positions):
-        self.move_arm(self.arm_a_pub, 'arm_a', positions)
-        self.move_arm(self.arm_b_pub, 'arm_b', positions)
+        self.move_arm(self.left_pub, 'l', positions)
+        self.move_arm(self.right_pub, 'r', positions)
         return self.wait_until_reached(positions)
 
     def run_demo(self):
-        # joint2 (max 0), joint5 and joint6 (min 0) stay 0.01 rad inside
-        # their limits, as in the SRDF home: holding a joint exactly on its
-        # limit jams it in Gazebo.
-        home = [0.0, -0.01, 0.0, 0.0, 0.01, 0.01]
-        raised = [0.3, -1.2, 0.0, 0.0, 0.01, 0.01]
+        home = [0.0] * 6  # the SRDF home: arms hanging
+        raised = [-1.2, -0.3, 0.0, 0.0, 0.0, 0.0]  # forward and slightly out
 
         self.get_logger().info('Moving both arms home')
         if not self.move_both(home):
@@ -111,7 +108,7 @@ def main():
     try:
         if not node.wait_for_controllers():
             node.get_logger().error(
-                'arm_a/arm_b controllers or /joint_states not available')
+                'arm controllers or /joint_states not available')
         elif node.run_demo():
             node.get_logger().info('Demo finished')
     finally:

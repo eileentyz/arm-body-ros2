@@ -21,6 +21,7 @@ import time
 
 from arm_motion_demos import motions as m
 from arm_motion_demos.executor import load_robot
+from arm_motion_player import live_jog
 from arm_motion_player import simulation_manager as sm
 from arm_motion_player.config import load_config
 from geometry_msgs.msg import Pose
@@ -100,8 +101,8 @@ class Checker(Node):
         self.latest, self.samples, self.results = None, [], []
         self.stamps = []  # sim time of each sample
         self.create_subscription(JointState, '/joint_states', self.on_joint_state, 50)
-        self.arm_a = self.create_publisher(JointTrajectory, '/arm_a_controller/joint_trajectory',
-                                           10)
+        self.left_pub = self.create_publisher(
+            JointTrajectory, '/left_arm_controller/joint_trajectory', 10)
         self.scene = self.create_client(ApplyPlanningScene, '/apply_planning_scene')
         self.validity = self.create_client(GetStateValidity, '/check_state_validity')
 
@@ -273,7 +274,7 @@ def _live_scenario(c: Checker, p: Player, args, config, domain: int) -> None:
     out, _ = c.step(p, 'n', 30, until=live)
     c.report('T / G  joint5' in out and 'hold a key to move' in out,
              'live control screen lists the keys', out)
-    i5 = m.INDEX['arm_a_joint5']
+    i5 = m.INDEX['l_joint5']
     held, after = c.hold_key(p, 't', 4.0)
     c.report('stopped before a collision' in p.new(), 'live: joint5 up from home stops before '
              'the floor', p.new()[-600:])
@@ -291,13 +292,13 @@ def _live_scenario(c: Checker, p: Player, args, config, domain: int) -> None:
     out, _ = c.step(p, 'y', 120, until=live)
     c.report('DOF demo pose' in out and 'LIVE CONTROL  Left arm' in out,
              'live control after lifting to the DOF pose', out)
-    i3 = m.INDEX['arm_a_joint3']
+    i3 = m.INDEX['l_joint3']
     if not still_live(c, p, 'E'):
         return
     start = c.latest.copy()
     held, after = c.hold_key(p, 'e', 2.0)
     moved = c.latest - start
-    c.only_moved('live hold E (joint3 up)', np.vstack([held, after]), ['arm_a_joint3'], 0.1)
+    c.only_moved('live hold E (joint3 up)', np.vstack([held, after]), ['l_joint3'], 0.1)
     c.report(moved[i3] > 0.1, f'live: E moves joint3 up ({np.degrees(moved[i3]):+.1f} deg)')
     c.report(len(after) > 20 and np.ptp(after[len(after) // 2:], axis=0).max() < 0.002,
              'live: joint3 stops after the key is released')
@@ -313,23 +314,29 @@ def _live_scenario(c: Checker, p: Player, args, config, domain: int) -> None:
     c.hold_key(p, 'd', 2.0)
     c.report(c.latest[i3] - start[i3] < -0.1,
              f'live: D moves joint3 down ({np.degrees(c.latest[i3] - start[i3]):+.1f} deg)')
-    i1 = m.INDEX['arm_a_joint1']
+    i1 = m.INDEX['l_joint1']
     if not still_live(c, p, 'tap Q'):
         return
     start = c.latest.copy()
     c.hold_key(p, 'q', 0.01)
     tap = c.latest[i1] - start[i1]
-    c.report(0.0 < tap < 0.12, f'live: one tap of Q moves joint1 a little '
+    # at most: jog speed until the tap counts as released (plus two ticks), then braking, with
+    # Gazebo at real time; it moves less when Gazebo runs slower
+    speed = live_jog.SPEEDS[live_jog.DEFAULT_SPEED]
+    accel = live_jog.ACCEL_FRACTION * c.limits.acceleration[i1]
+    most = speed * (config.first_gap + 2 * live_jog.TICK) + speed ** 2 / (2 * accel)
+    c.report(0.0 < tap < most, f'live: one tap of Q moves joint1 a little '
              f'({np.degrees(tap):+.1f} deg)')
-    if not still_live(c, p, 'hold Q to the limit'):
+    if not still_live(c, p, 'hold J to the limit'):
         return
     p.key(']]')  # 0.5 rad/s
-    held, after = c.hold_key(p, 'q', 7.0)
-    top = max(np.max(held[:, i1]) if len(held) else 0, np.max(after[:, i1]) if len(after) else 0)
-    c.report(c.limits.safe_upper[i1] - 0.01 <= c.latest[i1] and
-             top <= c.limits.safe_upper[i1] + 0.003,
-             f'live: holding Q stops at the safe limit (joint1 '
-             f'{np.degrees(c.limits.upper[i1] - top):.2f} deg below the URDF limit)')
+    i7 = m.INDEX['l_joint7']  # the finger: the only joint whose limit is near
+    held, after = c.hold_key(p, 'j', 7.0)
+    low = min(np.min(held[:, i7]) if len(held) else 0, np.min(after[:, i7]) if len(after) else 0)
+    c.report(c.latest[i7] <= c.limits.safe_lower[i7] + 0.01 and
+             low >= c.limits.safe_lower[i7] - 0.003,
+             f'live: holding J stops at the safe limit (gripper '
+             f'{np.degrees(low - c.limits.lower[i7]):.2f} deg above its limit)')
     c.report('end of the safe range' in p.new(), 'live: says it is at the end of the range',
              p.new()[-400:])
     p.key('[[')  # back to 0.2 rad/s
@@ -372,8 +379,8 @@ def moved_joints(qs, threshold=0.05):
 
 
 def library_scenario(c: Checker, p: Player) -> None:
-    arm_a = set(m.ARM_A) | {'arm_a_gripper_joint'}
-    arm_b = set(m.ARM_B) | {'arm_b_gripper_joint'}
+    left_arm = set(m.LEFT_ARM) | {'l_joint7'}
+    right_arm = set(m.RIGHT_ARM) | {'r_joint7'}
     c.step(p, 'v', 30)
     c.step(p, '1.0', 30)  # full speed: the gestures were checked at 1.0 before
     c.step(p, '1', 30)    # left arm
@@ -381,13 +388,13 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.report('[1] 67 dance' in out and '[2] Dual-arm routine' in out and '[3] Wave' in out
              and 'tempo=54.0 bpm (10..200)' in out, 'M lists the YAML motion library', out)
     out, _ = c.step(p, '3', 30)
-    c.report('Parameters (Enter = repetitions=3 arm=arm_a)' in out,
+    c.report('Parameters (Enter = repetitions=3 arm=left)' in out,
              'wave asks for its parameters with the defaults', out)
     out, qs = c.step(p, '', 300)
-    c.report('All checks passed' in out and '> Wave (repetitions=3 arm=arm_a)' in out and
+    c.report('All checks passed' in out and '> Wave (repetitions=3 arm=left)' in out and
              'Done: back at home' in out, 'left arm: wave played from the library', out)
-    c.report(moved_joints(qs) and moved_joints(qs) <= arm_a,
-             f'left wave moved only arm_a: {sorted(moved_joints(qs))}')
+    c.report(moved_joints(qs) and moved_joints(qs) <= left_arm,
+             f'left wave moved only the left arm: {sorted(moved_joints(qs))}')
     c.within_limits('wave', qs)
     c.at_home('after wave')
 
@@ -395,10 +402,10 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.step(p, 'm', 30)
     c.step(p, '3', 30)
     out, qs = c.step(p, 'repetitions=1', 300)
-    c.report('> Wave (repetitions=1 arm=arm_b)' in out and 'Done: back at home' in out,
-             'right arm: wave with repetitions=1 uses arm_b', out)
-    c.report(moved_joints(qs) and moved_joints(qs) <= arm_b,
-             f'right wave moved only arm_b: {sorted(moved_joints(qs))}')
+    c.report('> Wave (repetitions=1 arm=right)' in out and 'Done: back at home' in out,
+             'right arm: wave with repetitions=1 uses the right arm', out)
+    c.report(moved_joints(qs) and moved_joints(qs) <= right_arm,
+             f'right wave moved only the right arm: {sorted(moved_joints(qs))}')
 
     c.step(p, 'm', 30)
     c.step(p, '1', 30)
@@ -454,7 +461,7 @@ def scenarios(c: Checker, args, config, domain: int) -> None:
     p = Player(args.run_sh, '--attach')
     c.wait(p, 60.0, until=lambda t: 'Bye.' in t)
     c.report(p.proc.wait(10) == 1 and 'still waiting for' in p.text
-             and 'arm_a_controller' in p.text,
+             and 'left_arm_controller' in p.text,
              'no simulation: --attach reports the missing controllers and exits 1')
 
     # 2. start headless and reach the menu
@@ -487,20 +494,20 @@ def scenarios(c: Checker, args, config, domain: int) -> None:
     out, qs = c.step(p, '4')
     c.report('Done' in out and 'DOF demo pose' not in out,
              'left joint4 from the DOF pose (no extra lift)', out)
-    c.only_moved('left joint4', qs, ['arm_a_joint4'], 0.9)
+    c.only_moved('left joint4', qs, ['l_joint4'], 0.9)
 
     # 5. right arm and both arms
     out, _ = c.step(p, '2', 30)
     out, _ = c.step(p, 'd', 30)
     out, qs = c.step(p, '5')
-    c.only_moved('right joint5', qs, ['arm_b_joint5'], 0.9)
+    c.only_moved('right joint5', qs, ['r_joint5'], 0.9)
     out, _ = c.step(p, '3', 30)
     out, _ = c.step(p, 'd', 30)
     out, qs = c.step(p, '2')
-    c.only_moved('both joint2', qs, ['arm_a_joint2', 'arm_b_joint2'], 0.9)
+    c.only_moved('both joint2', qs, ['l_joint2', 'r_joint2'], 0.9)
     out, _ = c.step(p, 'd', 30)
     out, qs = c.step(p, '7')
-    c.only_moved('both gripper', qs, ['arm_a_gripper_joint', 'arm_b_gripper_joint'], 0.7)
+    c.only_moved('both gripper', qs, ['l_joint7', 'r_joint7'], 0.7)
 
     # 6. S + Enter stops a motion; the arm holds; H brings it home
     out, _ = c.step(p, '1', 30)
@@ -525,10 +532,10 @@ def scenarios(c: Checker, args, config, domain: int) -> None:
     c.wait(p, 120.0, until=lambda t: 'DOF demo pose' in t and 'start (' in
            t.split('Done', 1)[-1])
     c.spin_for(1.5)
-    hold = JointTrajectoryPoint(positions=[float(c.latest[m.INDEX[j]]) for j in m.ARM_A],
+    hold = JointTrajectoryPoint(positions=[float(c.latest[m.INDEX[j]]) for j in m.LEFT_ARM],
                                 velocities=[0.0] * 6)
     hold.time_from_start.nanosec = 500_000_000
-    c.arm_a.publish(JointTrajectory(joint_names=m.ARM_A, points=[hold]))
+    c.left_pub.publish(JointTrajectory(joint_names=m.LEFT_ARM, points=[hold]))
     c.wait(p, 120.0)
     c.report('Motion failed and was stopped' in p.new() and 'off the plan' in p.new(),
              'conflicting controller command is detected and the arm stopped', p.new())
@@ -539,7 +546,7 @@ def scenarios(c: Checker, args, config, domain: int) -> None:
     c.step(p, 'h', 400.0)
     c.step(p, 'd', 30)
     c.step(p, '1')
-    hand = (0.42, 0.14, 0.21)  # arm_a's wrist halfway home from the DOF pose (FK)
+    hand = (0.36, -0.34, 0.18)  # the left arm's hand halfway home from the DOF pose (FK)
     c.report(c.box(True, *hand), 'obstacle placed on the direct way home')
     out, qs = c.step(p, 'h', 400.0)
     c.report('direct path blocked' in out and 'MoveIt plan' in out,

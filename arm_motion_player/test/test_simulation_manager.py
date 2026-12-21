@@ -57,15 +57,15 @@ class FakeSim:
 
 
 def test_wait_ready_returns_when_nothing_is_missing():
-    states = iter([['arm_a_controller', 'MoveIt'], ['MoveIt'], []])
+    states = iter([['left_arm_controller', 'MoveIt'], ['MoveIt'], []])
     seen = []
     sm.wait_ready(lambda: next(states), 10, progress=seen.append, poll=lambda: None)
-    assert seen == ['waiting for arm_a_controller, MoveIt', 'waiting for MoveIt']
+    assert seen == ['waiting for left_arm_controller, MoveIt', 'waiting for MoveIt']
 
 
 def test_wait_ready_reports_missing_controllers_on_timeout():
-    with pytest.raises(sm.SimulationError, match='still waiting for arm_b_controller'):
-        sm.wait_ready(lambda: ['arm_b_controller'], 0.2, progress=lambda t: None,
+    with pytest.raises(sm.SimulationError, match='still waiting for right_arm_controller'):
+        sm.wait_ready(lambda: ['right_arm_controller'], 0.2, progress=lambda t: None,
                       poll=lambda: None)
 
 

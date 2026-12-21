@@ -1,12 +1,15 @@
 # Moretea Arm Motion Player
 
-Play robot movements in the Gazebo simulation from a simple menu: no ROS 2 commands needed.
+Play movements of the **v2** robot in the Gazebo simulation from a simple menu: no ROS 2 commands needed.
+
+v2's arm joints have placeholder limits of ±180°, wider than the real robot can turn: the player stops at
+collisions, not at the real mechanical range.
 
 ```
 ==============================================
           MORETEA ARM MOTION PLAYER
 ==============================================
- Robot: Left arm (arm_a)   Speed: 0.50   Pose: at home
+ Robot: Left arm (l_joint*)   Speed: 0.50   Pose: at home
 ----------------------------------------------
  SELECT ROBOT   [1] Left arm  [2] Right arm  [3] Both arms
  ACTIONS        [D] Move one joint (DOF)
@@ -34,8 +37,8 @@ start if something else uses that domain. To use a simulation you started yourse
 domain: `./run.sh --attach`.
 
 ## Using the menu
-- **1 / 2 / 3** choose the left arm (`arm_a`, the robot's own left: on your right when you face
-  it), the right arm (`arm_b`) or both.
+- **1 / 2 / 3** choose the left arm (`l_…` joints), the right arm (`r_…`) or both. The names follow the
+  CAD, seen from the front: the left arm is on your left when you face the robot.
 - **D** lists the joints with their range and current angle; pick one. Only that joint moves,
   towards each of its limits (as far as its own range allows) and back. With **Both arms**, the same
   joint moves on both arms.
@@ -71,12 +74,12 @@ domain: `./run.sh --attach`.
 - **H** returns home. **V** changes the speed (0.1 slow … 1.0 fastest allowed).
 - **S + Enter** (or Ctrl-C) stops a motion; the robot holds where it is. Press **H** afterwards.
 
-From home the arms hang about 2 cm above the floor, and several joints could only swing into it,
+From home the arms hang about 5 cm above the floor, and some swings would hit it or the body,
 so **D** first lifts both arms to a *DOF demo pose* (arms forward and angled outward).
 
 ## Safety checks
 Every motion, before it starts:
-1. stays at least 0.01 rad inside each joint's own URDF limits (a joint held exactly on a limit
+1. stays at least 0.01 rad inside each joint's own limits (a joint held exactly on a limit
    jams in Gazebo), within the URDF velocity and MoveIt acceleration limits;
 2. is collision-checked with MoveIt every 0.1 s (self-collision, the other arm, Gazebo's floor);
    a direction of a joint swing that would collide is skipped and reported;

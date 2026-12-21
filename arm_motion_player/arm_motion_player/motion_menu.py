@@ -48,18 +48,18 @@ def _example(spec: ml.MotionSpec) -> str:
     return ' '.join(f'{p.name}={p.default}' for p in spec.parameters.values()) or '(none)'
 
 
-def arm_values(spec: ml.MotionSpec, arm_prefixes: Sequence[str]) -> Dict[str, Any]:
+def arm_values(spec: ml.MotionSpec, arms: Sequence[str]) -> Dict[str, Any]:
     """
     Return the selected arm for motions with an arm choice (e.g. wave's arm).
 
-    A choice parameter whose options include the selected arm prefix (one
-    arm selected in the menu) gets that arm; with both arms selected, the
+    A choice parameter whose options include the selected arm ('left' or
+    'right', when one is selected in the menu) gets that arm; with both arms selected, the
     motion's own default is kept.
     """
-    if len(arm_prefixes) != 1:
+    if len(arms) != 1:
         return {}
-    return {p.name: arm_prefixes[0] for p in spec.parameters.values()
-            if p.kind == 'choice' and arm_prefixes[0] in p.choices}
+    return {p.name: arms[0] for p in spec.parameters.values()
+            if p.kind == 'choice' and arms[0] in p.choices}
 
 
 def render_library(names: Sequence[str], library: Dict[str, ml.MotionSpec],

@@ -32,8 +32,8 @@ def test_shipped_config_loads(tmp_path):
 
 def test_joint_names_follow_the_arm_prefix(tmp_path):
     config = load_config(CONFIG, tmp_path)
-    assert config.joint_name('left', 'joint3') == 'arm_a_joint3'
-    assert config.joint_name('right', 'gripper') == 'arm_b_gripper_joint'
+    assert config.joint_name('left', 'joint3') == 'l_joint3'
+    assert config.joint_name('right', 'gripper') == 'r_joint7'
 
 
 @pytest.mark.parametrize('change,match', [
@@ -43,7 +43,7 @@ def test_joint_names_follow_the_arm_prefix(tmp_path):
     (lambda d: d['motion'].update(speed=2.0), 'speed'),
     (lambda d: d['motion'].update(speed=True), 'speed'),
     (lambda d: d['simulation'].update(gui='yes'), 'gui'),
-    (lambda d: d.update(arms={'left': 'arm_a'}), 'arms'),
+    (lambda d: d.update(arms={'left': 'l'}), 'arms'),
     (lambda d: d['joints']['joint3'].update(amplitude=0), 'amplitude'),
     (lambda d: d['joints']['joint3'].pop('suffix'), 'suffix'),
     (lambda d: d.update(joints={}), 'empty'),

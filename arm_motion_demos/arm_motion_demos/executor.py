@@ -25,10 +25,10 @@ import xacro
 import yaml
 
 CONTROLLERS = {
-    'arm_a_controller': m.ARM_A,
-    'arm_b_controller': m.ARM_B,
-    'gripper_a_controller': [m.GRIPPERS[0]],
-    'gripper_b_controller': [m.GRIPPERS[1]],
+    'left_arm_controller': m.LEFT_ARM,
+    'right_arm_controller': m.RIGHT_ARM,
+    'left_gripper_controller': [m.GRIPPERS[0]],
+    'right_gripper_controller': [m.GRIPPERS[1]],
 }
 START_DELAY = 0.5          # s of controller time between publishing and starting
 HOME_TOLERANCE = 0.005     # rad, "already at home" (a robot left on a limit gets homed)
@@ -40,12 +40,12 @@ COLLISION_STEP = 0.1       # s between collision-checked states
 
 def load_robot():
     """(limits, home) from the installed URDF xacro, joint_limits.yaml and SRDF."""
-    desc = get_package_share_directory('arm_body_description')
+    desc = get_package_share_directory('arm_body_v2_description')
     moveit = get_package_share_directory('arm_body_moveit_config')
-    urdf = xacro.process_file(f'{desc}/urdf/arm_body.urdf.xacro').toxml()
+    urdf = xacro.process_file(f'{desc}/urdf/arm_body_v2.urdf.xacro').toxml()
     with open(f'{moveit}/config/joint_limits.yaml') as f:
         limits = m.parse_limits(urdf, yaml.safe_load(f))
-    with open(f'{moveit}/config/arm_body.srdf') as f:
+    with open(f'{moveit}/config/arm_body_v2.srdf') as f:
         home = m.parse_home(f.read())
     if m.validate(m.Motion(np.zeros(1), home[None, :], []), limits):
         raise m.MotionError('SRDF home is outside the safe joint limits')

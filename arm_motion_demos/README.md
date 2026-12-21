@@ -1,6 +1,6 @@
 # arm_motion_demos
 
-Gesture demonstrations for the dual-arm robot, in simulation (MoveIt mock demo or Gazebo):
+Gesture demonstrations for the dual-arm **v2** robot ([`arm_body_v2_description`](../v2/README.md)), in simulation (MoveIt mock demo or Gazebo):
 
 | Gesture | What it does |
 |---|---|
@@ -15,7 +15,7 @@ Gesture demonstrations for the dual-arm robot, in simulation (MoveIt mock demo o
 Every gesture starts and ends at the SRDF `home` pose, so gestures can be chained in any order.
 The gestures are YAML files in [`motions/`](motions) (the motion library, see
 [Adding a motion](#adding-a-motion)); `motion_demo` and the arm motion player both read them.
-The original `arm_motion_node` (home → raised → home over the trajectory topics) is unchanged.
+The original `arm_motion_node` (home → raised → home over the trajectory topics) is still there.
 
 ## Run
 Start a simulation first, in a terminal with the same `ROS_DOMAIN_ID` as below:
@@ -33,7 +33,7 @@ Then, in a second terminal with the same exports:
 ```bash
 ros2 run arm_motion_demos motion_demo                                        # wave, dual_arm, dance67
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]"
-ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]" -p wave_arm:=arm_b
+ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]" -p wave_arm:=right
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[dual_arm]"
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[dance67]" -p dance_tempo:=40.0 -p dance_amplitude:=0.3
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[home, wave, dual_arm, dance67, home]"
@@ -59,16 +59,16 @@ title: Wave
 description: One arm out to the side, forearm up, hand swaying side to side.
 parameters:
   repetitions: {type: int, default: 3, min: 1, max: 20, help: number of waves}
-  arm: {type: choice, default: arm_a, choices: [arm_a, arm_b], help: which arm waves}
+  arm: {type: choice, default: left, choices: [left, right], help: which arm waves}
 poses:                      # home plus these joints (rad); joint1..joint6 per arm
   hand_up:
-    "{arm}": [1.3, -1.57, -1.2, -0.3, 1.57, 0.01]
-    "{arm}_gripper_joint": 0.6
+    "{arm}_arm": [0.0, -1.4, 0.0, -1.6, 1.57, 0.0]
+    "{arm}_gripper": -0.6         # grippers open towards negative angles
 steps:
   - move: hand_up
     label: "{arm}: raise hand"
   - oscillate:
-      amplitude: {"{arm}": [0.0, 0.0, 0.25, 0.2, 0.25, 0.0]}
+      amplitude: {"{arm}_arm": [0.0, 0.0, 0.0, 0.3, 0.0, 0.0]}
       cycles: repetitions
     label: "{arm}: wave x{repetitions}"
   - move: home
@@ -78,6 +78,8 @@ Steps are `move` (to a pose), `oscillate` (sway around the current pose), `hold`
 `repeat`. Numbers can be expressions of the parameters (`2 * 60 / tempo`). A motion must end
 at home and pass every check above; a file that does not is skipped with the reason (and
 `motion_demo` says so). Run `colcon build` after editing the files in `motions/`.
-The YAML files reproduce the earlier Python gestures sample for sample
-(`test/test_motion_library.py` compares them with a frozen copy, `test/legacy_gestures.py`).
 
+Joint directions on v2 (same values on both arms = mirror image): joint1 − raises the arm forward,
+joint2 − lifts it out to the side, joint3 − bends the elbow forward, joint4 − bends the forearm
+outward/up, joint5 +1.57 lines the hand up with the forearm, joint7 − opens the gripper.
+Motion files written for v1 need new poses: v2's joints turn about different axes.

@@ -35,8 +35,8 @@ LINE = '=' * 46
 
 def render_main(arm: str, speed: float, pose: str, config: Config,
                 motions: Sequence[str] = ()) -> str:
-    prefixes = {'left': config.arms['left'], 'right': config.arms['right'],
-                'both': f'{config.arms["left"]} + {config.arms["right"]}'}
+    left, right = (f'{config.arms[a]}_joint*' for a in ('left', 'right'))
+    prefixes = {'left': left, 'right': right, 'both': f'{left} + {right}'}
     return '\n'.join([
         '', LINE, '          MORETEA ARM MOTION PLAYER', LINE,
         f' Robot: {ARM_NAMES[arm]} ({prefixes[arm]})   Speed: {speed:.2f}   Pose: {pose}',
@@ -143,8 +143,7 @@ class App:
 
     # --- helpers -----------------------------------------------------------------
     def joints_for(self, short: str) -> List[str]:
-        arms = ['left', 'right'] if self.arm == 'both' else [self.arm]
-        return [self.config.joint_name(a, short) for a in arms]
+        return [self.config.joint_name(a, short) for a in self.selected_arms()]
 
     def pose_text(self) -> str:
         try:
@@ -190,7 +189,7 @@ class App:
         Lift the arms to the DOF demo pose first; False if that failed.
 
         A single joint starts from the current pose unless the robot is at home
-        (where several swings would hit the floor); from_anywhere always lifts.
+        (where some swings would hit the floor or the body); from_anywhere always lifts.
         """
         if self.robot.near(self.dof_pose()):
             return True
@@ -259,8 +258,8 @@ class App:
                      '(not input from a pipe).')
             return
         if self.pose_text() == 'at home':
-            answer = self.ask('At home some directions would hit the floor. Lift the arms to '
-                              'the DOF demo pose first? [Y/n] ')
+            answer = self.ask('At home some directions would hit the floor or the body. Lift '
+                              'the arms to the DOF demo pose first? [Y/n] ')
             if answer.strip().lower() not in ('n', 'no') and \
                     not self.ensure_dof_pose(from_anywhere=True):
                 return
@@ -276,9 +275,8 @@ class App:
         self.attempt('Live control', session)
 
     # --- motion library -------------------------------------------------------------
-    def arm_prefixes(self) -> List[str]:
-        arms = ['left', 'right'] if self.arm == 'both' else [self.arm]
-        return [self.config.arms[a] for a in arms]
+    def selected_arms(self) -> List[str]:
+        return ['left', 'right'] if self.arm == 'both' else [self.arm]
 
     def show_library(self) -> bool:
         if not self.library:
@@ -311,7 +309,7 @@ class App:
             except m.MotionError as e:
                 self.out(f'Not played: {e}')
                 return
-        self.play_one(name, {**mm.arm_values(spec, self.arm_prefixes()), **values})
+        self.play_one(name, {**mm.arm_values(spec, self.selected_arms()), **values})
 
     def play_one(self, name: str, values: Dict[str, Any]) -> bool:
         """Build and check the motion, go home if needed, then play it; True if it completed."""

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Semantic description of the dual-arm v2 robot (Fusion "Body + Arm v8") for MoveIt.
+     No virtual joint: the URDF already fixes body to the "world" link. -->
+<robot name="arm_body_v2">
+    <!-- Arms: joint1..joint6, from the body up to the gripper palm (link6) -->
+    <group name="left_arm">
+        <chain base_link="body" tip_link="l_link6"/>
+    </group>
+    <group name="right_arm">
+        <chain base_link="body" tip_link="r_link6"/>
+    </group>
+    <group name="both_arms">
+        <group name="left_arm"/>
+        <group name="right_arm"/>
+    </group>
+
+    <!-- Grippers: joint7, one revolute finger each (0 = closed, opens towards -1.57) -->
+    <group name="left_gripper">
+        <link name="l_finger"/>
+        <joint name="l_joint7"/>
+    </group>
+    <group name="right_gripper">
+        <link name="r_finger"/>
+        <joint name="r_joint7"/>
+    </group>
+
+    <!-- Named states. home = the rest pose of the CAD (all joints 0, arms hanging). -->
+    <group_state name="home" group="left_arm">
+        <joint name="l_joint1" value="0"/>
+        <joint name="l_joint2" value="0"/>
+        <joint name="l_joint3" value="0"/>
+        <joint name="l_joint4" value="0"/>
+        <joint name="l_joint5" value="0"/>
+        <joint name="l_joint6" value="0"/>
+    </group_state>
+    <group_state name="home" group="right_arm">
+        <joint name="r_joint1" value="0"/>
+        <joint name="r_joint2" value="0"/>
+        <joint name="r_joint3" value="0"/>
+        <joint name="r_joint4" value="0"/>
+        <joint name="r_joint5" value="0"/>
+        <joint name="r_joint6" value="0"/>
+    </group_state>
+    <group_state name="home" group="both_arms">
+        <joint name="l_joint1" value="0"/>
+        <joint name="l_joint2" value="0"/>
+        <joint name="l_joint3" value="0"/>
+        <joint name="l_joint4" value="0"/>
+        <joint name="l_joint5" value="0"/>
+        <joint name="l_joint6" value="0"/>
+        <joint name="r_joint1" value="0"/>
+        <joint name="r_joint2" value="0"/>
+        <joint name="r_joint3" value="0"/>
+        <joint name="r_joint4" value="0"/>
+        <joint name="r_joint5" value="0"/>
+        <joint name="r_joint6" value="0"/>
+    </group_state>
+    <group_state name="closed" group="left_gripper">
+        <joint name="l_joint7" value="0"/>
+    </group_state>
+    <group_state name="open" group="left_gripper">
+        <joint name="l_joint7" value="-1.2"/>
+    </group_state>
+    <group_state name="closed" group="right_gripper">
+        <joint name="r_joint7" value="0"/>
+    </group_state>
+    <group_state name="open" group="right_gripper">
+        <joint name="r_joint7" value="-1.2"/>
+    </group_state>
+
+    <!-- End effectors -->
+    <end_effector name="left_ee" parent_link="l_link6" group="left_gripper" parent_group="left_arm"/>
+    <end_effector name="right_ee" parent_link="r_link6" group="right_gripper" parent_group="right_arm"/>
+
+    <!-- Self-collision matrix from `ros2 run moveit_setup_assistant collisions_updater`.
+         Adjacent pairs, plus "Never" pairs found collision-free in all of: one 100k-sample run and
+         three independent 1M-sample runs. A pair is also kept enabled when its mirror on the other arm was
+         seen colliding. Sampling cannot prove a pair never collides: check suspicious motions in RViz. -->
+    <disable_collisions link1="body" link2="l_link1" reason="Adjacent"/>
+    <disable_collisions link1="body" link2="r_link1" reason="Adjacent"/>
+    <disable_collisions link1="l_finger" link2="l_link6" reason="Adjacent"/>
+    <disable_collisions link1="l_link1" link2="l_link2" reason="Adjacent"/>
+    <disable_collisions link1="l_link2" link2="l_link3" reason="Adjacent"/>
+    <disable_collisions link1="l_link3" link2="l_link4" reason="Adjacent"/>
+    <disable_collisions link1="l_link4" link2="l_link5" reason="Adjacent"/>
+    <disable_collisions link1="l_link5" link2="l_link6" reason="Adjacent"/>
+    <disable_collisions link1="r_finger" link2="r_link6" reason="Adjacent"/>
+    <disable_collisions link1="r_link1" link2="r_link2" reason="Adjacent"/>
+    <disable_collisions link1="r_link2" link2="r_link3" reason="Adjacent"/>
+    <disable_collisions link1="r_link3" link2="r_link4" reason="Adjacent"/>
+    <disable_collisions link1="r_link4" link2="r_link5" reason="Adjacent"/>
+    <disable_collisions link1="r_link5" link2="r_link6" reason="Adjacent"/>
+    <disable_collisions link1="l_link1" link2="r_link1" reason="Never"/>
+    <disable_collisions link1="l_link1" link2="r_link2" reason="Never"/>
+    <disable_collisions link1="l_link1" link2="r_link3" reason="Never"/>
+    <disable_collisions link1="l_link2" link2="r_link1" reason="Never"/>
+    <disable_collisions link1="l_link2" link2="r_link2" reason="Never"/>
+    <disable_collisions link1="l_link2" link2="r_link3" reason="Never"/>
+    <disable_collisions link1="l_link3" link2="r_link1" reason="Never"/>
+    <disable_collisions link1="l_link3" link2="r_link2" reason="Never"/>
+</robot>

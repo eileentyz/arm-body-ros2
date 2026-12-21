@@ -21,10 +21,10 @@ import rclpy
 from controller_manager_msgs.srv import ListControllers, ListHardwareComponents
 from rclpy.node import Node
 
-REQUIRED = ['joint_state_broadcaster', 'arm_a_controller', 'arm_b_controller',
-            'gripper_a_controller', 'gripper_b_controller']
+REQUIRED = ['joint_state_broadcaster', 'left_arm_controller', 'right_arm_controller',
+            'left_gripper_controller', 'right_gripper_controller']
 # gz_ros2_control creates its hardware without pluginlib, so plugin_name is empty and only the
-# <ros2_control name="GazeboSimSystem"> from arm_body.urdf.xacro identifies it.
+# <ros2_control name="GazeboSimSystem"> from arm_body_v2.urdf.xacro identifies it.
 GAZEBO_COMPONENT = 'GazeboSimSystem'
 
 

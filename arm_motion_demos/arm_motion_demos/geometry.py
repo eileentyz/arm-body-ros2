@@ -56,7 +56,7 @@ class Robot:
             if col is None:
                 continue
             mesh = col.find('geometry/mesh')
-            path = mesh.get('filename').replace('package://arm_body_description', package_dir)
+            path = mesh.get('filename').replace('package://arm_body_v2_description', package_dir)
             v = _load_stl(path) * [float(s) for s in (mesh.get('scale') or '1 1 1').split()]
             v = np.unique(np.round(v / VOXEL), axis=0) * VOXEL
             t = _origin(col.find('origin'))
@@ -77,21 +77,20 @@ class Robot:
         return cache[link]
 
     def clearances(self, q):
-        """(floor, arm-arm, arm_a-body, arm_b-body) minimum distances in m."""
+        """(floor, arm-arm, left-body, right-body) minimum distances in m."""
         cache, world = {}, {}
         for link, v in self.points.items():
             t = self._world(link, q, cache)
             world[link] = v @ t[:3, :3].T + t[:3, 3]
 
         def arm(prefix, skip_shoulder=False):
-            # joint1's rotating part sits on the body by design; skip it vs the body
+            # link1 turns in the shoulder mount on the body by design; skip it vs the body
             return np.vstack([v for k, v in world.items() if k.startswith(prefix)
-                              and not (skip_shoulder and k in (f'{prefix}_servo_base',
-                                                               f'{prefix}_merge'))])
+                              and not (skip_shoulder and k == f'{prefix}link1')])
 
         def dist(a, b):
             return float(np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(-1)).min())
 
-        a, b, body = arm('arm_a'), arm('arm_b'), world['base_link']
+        a, b, body = arm('l_'), arm('r_'), world['body']
         return (float(min(a[:, 2].min(), b[:, 2].min())), dist(a, b),
-                dist(arm('arm_a', True), body), dist(arm('arm_b', True), body))
+                dist(arm('l_', True), body), dist(arm('r_', True), body))

@@ -23,29 +23,30 @@ live_control:
   first_gap: 0.6
   repeat_gap: 0.15
 
-# Menu names of the arms -> joint-name prefix in the robot description.
-# arm_a is the robot's own left arm (seen from the front it is on your right).
+# Menu names of the arms -> joint-name prefix in the robot description (l_joint1, ...).
+# Left/right follow the CAD, seen from the front: "left" is on your left when you face
+# the robot (the robot's own right-hand side).
 arms:
-  left: arm_a
-  right: arm_b
+  left: l
+  right: r
 
 # Joints of one arm, in menu order: short name -> suffix of the full joint name
 # (full name = <arm prefix>_<suffix>), with a label and the swing for the
 # single-joint demo in rad (clipped to each joint's own safe range).
 joints:
-  joint1:  {suffix: joint1,        label: shoulder yaw,   amplitude: 0.5}
-  joint2:  {suffix: joint2,        label: shoulder pitch, amplitude: 0.6}
-  joint3:  {suffix: joint3,        label: upper arm,      amplitude: 0.5}
-  joint4:  {suffix: joint4,        label: elbow,          amplitude: 0.5}
-  joint5:  {suffix: joint5,        label: wrist pitch,    amplitude: 0.6}
-  joint6:  {suffix: joint6,        label: wrist roll,     amplitude: 1.0}
-  gripper: {suffix: gripper_joint, label: gripper,        amplitude: 0.8}
+  joint1:  {suffix: joint1, label: shoulder pitch, amplitude: 0.5}
+  joint2:  {suffix: joint2, label: shoulder roll,  amplitude: 0.5}
+  joint3:  {suffix: joint3, label: elbow pitch,    amplitude: 0.5}
+  joint4:  {suffix: joint4, label: elbow roll,     amplitude: 0.5}
+  joint5:  {suffix: joint5, label: wrist pitch,    amplitude: 0.6}
+  joint6:  {suffix: joint6, label: wrist roll,     amplitude: 1.0}
+  gripper: {suffix: joint7, label: gripper,        amplitude: 0.8}
 
-# Start pose for the single-joint demos (rad, both arms): arms lifted clear of the
-# floor and angled outward. From home several swings would hit the floor (the
-# grippers hang ~2 cm above it), and joint5 could only move into it.
-dof_pose: {joint1: 0.5, joint2: -1.3, joint3: -0.5, joint4: 0.0, joint5: 1.5,
-           joint6: 0.01, gripper: 0.01}
+# Start pose for the single-joint demos (rad, both arms): arms lifted forward and angled
+# outward, clear of the floor and the body. From home some swings would hit the floor (the
+# grippers hang ~5 cm above it) or the body.
+dof_pose: {joint1: -0.9, joint2: -0.5, joint3: -0.4, joint4: 0.0, joint5: 0.9,
+           joint6: 0.0, gripper: 0.0}
 
 # Motion library: arm_motion_demos' motions/ (wave, dual_arm, dance67) plus every *.yaml
 # in these folders (relative to the workspace; a missing folder is fine). The file

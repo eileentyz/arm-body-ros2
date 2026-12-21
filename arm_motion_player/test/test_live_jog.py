@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 RTF = 0.6  # sim seconds per wall second, as in Gazebo here
-ARM_A = {s: [f'arm_a_{suffix}'] for s, suffix in [  # as the menu passes them: menu order
+LEFT_ARM = {s: [f'l_{suffix}'] for s, suffix in [  # as the menu passes them: menu order
     ('joint1', 'joint1'), ('joint2', 'joint2'), ('joint3', 'joint3'), ('joint4', 'joint4'),
-    ('joint5', 'joint5'), ('joint6', 'joint6'), ('gripper', 'gripper_joint')]}
+    ('joint5', 'joint5'), ('joint6', 'joint6'), ('gripper', 'joint7')]}
 
 
 def limits():
@@ -77,7 +77,7 @@ def held(key, start, duration, rate=33.0):
 
 
 def session(robot, clock, events, names=None, **kw):
-    names = names or ARM_A
+    names = names or LEFT_ARM
     shown = []
     jog = lj.LiveJogger(robot, names, keys_from(clock, events), shown.append, clock=clock,
                         sleep=clock.sleep, **kw)
@@ -139,12 +139,12 @@ def test_holding_a_key_moves_only_that_joint_and_releasing_stops_it():
     jog, shown = session(robot, clock, held('e', 0.0, 2.0) + [(4.0, 'x')])
     jog.run()
     moved = np.ptp(np.array(robot.history), axis=0)
-    assert moved[index('arm_a_joint3')] > 0.2
-    assert np.delete(moved, index('arm_a_joint3')).max() == 0.0
+    assert moved[index('l_joint3')] > 0.2
+    assert np.delete(moved, index('l_joint3')).max() == 0.0
     final = robot.streams[-1]
     assert not final[1].any()        # last command: at rest
-    assert any(s.startswith('moving arm_a_joint3 +') for s in shown) and shown[-1] == 'stopped'
-    speeds = np.abs(np.diff([h[index('arm_a_joint3')] for h in robot.history])) / (lj.TICK * RTF)
+    assert any(s.startswith('moving l_joint3 +') for s in shown) and shown[-1] == 'stopped'
+    speeds = np.abs(np.diff([h[index('l_joint3')] for h in robot.history])) / (lj.TICK * RTF)
     assert speeds.max() <= lj.SPEEDS[lj.DEFAULT_SPEED] + 1e-6
 
 
@@ -153,12 +153,12 @@ def test_motion_stops_soon_after_the_key_is_released():
     robot = SimRobot(clock)
     jog, _ = session(robot, clock, held('d', 0.0, 2.0) + [(5.0, 'x')])
     times = []
-    jog.sleep = lambda dt: (times.append((clock(), robot.q[index('arm_a_joint3')])),
+    jog.sleep = lambda dt: (times.append((clock(), robot.q[index('l_joint3')])),
                             clock.sleep(dt))
     jog.run()
     last_change = max(t for (t, q), (_, q2) in zip(times, times[1:]) if q2 != q)
     assert last_change < 2.0 + 0.15 + 0.4  # repeat gap + braking (0.2 rad/s at 1.5 rad/s^2)
-    assert robot.q[index('arm_a_joint3')] < 0  # 'd' is down
+    assert robot.q[index('l_joint3')] < 0  # 'd' is down
 
 
 def test_a_single_tap_moves_a_little():
@@ -166,16 +166,16 @@ def test_a_single_tap_moves_a_little():
     robot = SimRobot(clock)
     jog, _ = session(robot, clock, [(0.0, 'q'), (3.0, 'x')])
     jog.run()
-    assert 0.0 < robot.q[index('arm_a_joint1')] < 0.2 * 0.6 * RTF + 0.02
+    assert 0.0 < robot.q[index('l_joint1')] < 0.2 * 0.6 * RTF + 0.02
 
 
 def test_both_arms_move_together():
     clock = Clock()
     robot = SimRobot(clock)
-    names = {'joint4': ['arm_a_joint4', 'arm_b_joint4']}
+    names = {'joint4': ['l_joint4', 'r_joint4']}
     jog, _ = session(robot, clock, held('q', 0.0, 1.5) + [(3.0, 'x')], names=names)
     jog.run()
-    a, b = robot.q[index('arm_a_joint4')], robot.q[index('arm_b_joint4')]
+    a, b = robot.q[index('l_joint4')], robot.q[index('r_joint4')]
     assert a > 0.1 and a == pytest.approx(b)
 
 
@@ -184,7 +184,7 @@ def test_holding_into_the_limit_stops_inside_the_safe_band():
     robot = SimRobot(clock, q=np.full(14, 0.8))
     jog, shown = session(robot, clock, held('e', 0.0, 4.0) + [(5.0, 'x')])
     jog.run()
-    i = index('arm_a_joint3')
+    i = index('l_joint3')
     peak = max(h[i] for h in robot.history)
     assert peak <= robot.limits.safe_upper[i] + 1e-9
     assert robot.q[i] == pytest.approx(robot.limits.safe_upper[i], abs=2e-3)
@@ -193,11 +193,11 @@ def test_holding_into_the_limit_stops_inside_the_safe_band():
 
 def test_collision_ahead_stops_and_blocks_that_direction():
     clock = Clock()
-    robot = SimRobot(clock, collide_above={'arm_a_joint3': 0.3})
+    robot = SimRobot(clock, collide_above={'l_joint3': 0.3})
     events = held('e', 0.0, 4.0) + held('e', 5.0, 1.5) + held('d', 7.0, 1.0) + [(9.0, 'x')]
     jog, shown = session(robot, clock, events)
     trace = []
-    jog.sleep = lambda dt: (trace.append((clock(), robot.q[index('arm_a_joint3')])),
+    jog.sleep = lambda dt: (trace.append((clock(), robot.q[index('l_joint3')])),
                             clock.sleep(dt))
     jog.run()
     q3 = [q for _, q in trace]
@@ -215,7 +215,7 @@ def test_space_stops_at_once_and_speed_keys_change_the_speed():
     events = [(0.0, ']]]]]')] + held('e', 0.1, 1.0) + [(1.2, ' '), (3.0, 'x')]
     jog, shown = session(robot, clock, events)
     trace = []
-    jog.sleep = lambda dt: (trace.append((clock(), robot.q[index('arm_a_joint3')])),
+    jog.sleep = lambda dt: (trace.append((clock(), robot.q[index('l_joint3')])),
                             clock.sleep(dt))
     jog.run()
     assert jog.speed == len(lj.SPEEDS) - 1
@@ -259,7 +259,7 @@ def test_ctrl_c_holds_the_robot():
 def test_a_joint_outside_its_safe_band_is_refused():
     clock = Clock()
     q = np.zeros(14)
-    q[index('arm_a_joint3')] = 1.0  # on the limit
+    q[index('l_joint3')] = 1.0  # on the limit
     with pytest.raises(m.MotionError, match='return home first'):
         session(SimRobot(clock, q=q), clock, [])
 
@@ -333,9 +333,9 @@ def test_reaching_the_limit_after_letting_go_still_says_so():
     """The key is released while braking into the edge: the message must still appear."""
     clock = Clock()
     q = np.zeros(14)
-    q[index('arm_a_joint3')] = 0.98
+    q[index('l_joint3')] = 0.98
     robot = SimRobot(clock, q=q)
     jog, shown = session(robot, clock, [(0.0, 'e'), (3.0, 'x')])  # one tap: let go at once
     jog.run()
-    assert robot.q[index('arm_a_joint3')] == pytest.approx(robot.limits.safe_upper[0])
-    assert shown[-1] == 'arm_a_joint3 at the end of the safe range'
+    assert robot.q[index('l_joint3')] == pytest.approx(robot.limits.safe_upper[0])
+    assert shown[-1] == 'l_joint3 at the end of the safe range'

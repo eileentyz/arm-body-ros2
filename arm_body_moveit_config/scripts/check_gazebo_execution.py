@@ -7,17 +7,17 @@ Run with Gazebo and move_group_gazebo.launch.py (or moveit_gazebo.launch.py) up:
 1. /joint_states is live, on sim time, and has all 14 joints.
 2. move_group's current robot state matches /joint_states, and the ground plane is in
    the planning scene.
-3-5. Plan + execute small joint-space moves for arm_a, arm_b and both_arms through
+3-5. Plan + execute small joint-space moves for left_arm, right_arm and both_arms through
      the MoveGroup action, then check the joints Gazebo reports reached the goal.
      (The Gazebo controllers report success without checking the goal, so this check
      reads /joint_states.) For both_arms, also check the two arms moved at the same time.
-6. Go home, let it settle, hold it for 40 s of sim time while watching the near-limit joints
-   for creep, then move away and back (holding a position exactly on a joint limit used to jam
-   the arm in Gazebo).
+6. Go home, let it settle, hold it for 40 s of sim time while watching the joints for creep,
+   then move away and back.
 7. Optionally open/close the grippers. Each move ends back at home.
-8. Plan-only: goals exactly on the joint limits at 0 must not be planned onto the limit.
-   gazebo_execution.yaml narrows MoveIt's copy of those limits by 5e-3 rad, and MoveIt clamps
+8. Plan-only: a goal exactly on a joint limit must not be planned onto the limit.
+   gazebo_execution.yaml narrows MoveIt's copy of the arm limits by 5e-3 rad, and MoveIt clamps
    such a goal to the narrowed bound, so every planned point must stay >= 5e-3 rad inside.
+   Fingers: joint_limits.yaml stops them at the palm.
 Exits non-zero if any check fails. The robot moves in simulation.
 """
 import argparse
@@ -32,30 +32,23 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
-ARM_A = [f'arm_a_joint{i}' for i in range(1, 7)]
-ARM_B = [f'arm_b_joint{i}' for i in range(1, 7)]
-GRIPPERS = ['arm_a_gripper_joint', 'arm_b_gripper_joint']
-ALL_JOINTS = ARM_A + ARM_B + GRIPPERS
+LEFT_ARM = [f'l_joint{i}' for i in range(1, 7)]
+RIGHT_ARM = [f'r_joint{i}' for i in range(1, 7)]
+GRIPPERS = ['l_joint7', 'r_joint7']
+ALL_JOINTS = LEFT_ARM + RIGHT_ARM + GRIPPERS
 
-# Small moves away from home inside the joint limits (joint2 <= 0, joint5 >= 0; joint6 stays at
-# its home value, 0.01 rad above its limit). Every joint is
-# given: a free joint gets a random goal from OMPL. At home the arms hang ~2 cm above Gazebo's
-# floor; this pose lifts the gripper to ~9 cm and the straight joint path never goes lower than
-# home, so Gazebo's tracking lag does not drag the gripper along the floor.
-SMALL_A = {'arm_a_joint1': 0.25, 'arm_a_joint2': -0.8, 'arm_a_joint3': 0.4,
-           'arm_a_joint4': 0.0, 'arm_a_joint5': 0.4, 'arm_a_joint6': 0.01}
-SMALL_B = {k.replace('arm_a', 'arm_b'): v for k, v in SMALL_A.items()}
-# SRDF named states: joint2 (max 0), joint5, joint6 and the grippers (min 0) sit 0.01 rad inside
-# their limits.
-HOME_A = {'arm_a_joint1': 0.0, 'arm_a_joint2': -0.01, 'arm_a_joint3': 0.0,
-          'arm_a_joint4': 0.0, 'arm_a_joint5': 0.01, 'arm_a_joint6': 0.01}
-HOME_B = {k.replace('arm_a', 'arm_b'): v for k, v in HOME_A.items()}
-GRIPPER_CLOSED = 0.01
-# URDF limits at 0 and their side: +1 = upper limit (joint must stay < 0), -1 = lower limit
+# A small move away from home: forearm raised forward, arm slightly out to the side (joint2 < 0).
+# Every joint is given: a free joint gets a random goal from OMPL.
+SMALL_L = {'l_joint1': -0.5, 'l_joint2': -0.3, 'l_joint3': -0.5,
+           'l_joint4': 0.2, 'l_joint5': 0.4, 'l_joint6': 0.3}
+SMALL_R = {k.replace('l_', 'r_', 1): v for k, v in SMALL_L.items()}
+HOME_L = {j: 0.0 for j in LEFT_ARM}   # SRDF home
+HOME_R = {j: 0.0 for j in RIGHT_ARM}
+GRIPPER_CLOSED = 0.0
+GRIPPER_OPEN = -0.6  # joint7 opens towards negative angles
+URDF_LIMIT = 3.1416  # every joint, both sides
 PLANNING_MARGIN = 0.005  # gazebo_execution.yaml
-LIMIT_AT_ZERO = {f'arm_{a}_{j}': side for a in 'ab'
-                 for j, side in (('joint2', +1), ('joint5', -1), ('joint6', -1),
-                                 ('gripper_joint', -1))}
+FINGER_MAX = 0.02  # joint_limits.yaml: the finger rests on the palm at 0
 
 
 class Checker(Node):
@@ -202,40 +195,37 @@ class Checker(Node):
         closest, worst = float('inf'), None
         for point in plan.points:
             for j, v in zip(plan.joint_names, point.positions):
-                if j in LIMIT_AT_ZERO and -LIMIT_AT_ZERO[j] * v < closest:
-                    closest, worst = -LIMIT_AT_ZERO[j] * v, j
-        return self.report(closest >= PLANNING_MARGIN - 1e-6,
+                room = FINGER_MAX - v if j in GRIPPERS else URDF_LIMIT - abs(v)
+                if room < closest:
+                    closest, worst = room, j
+        margin = 0.0 if worst in GRIPPERS else PLANNING_MARGIN
+        return self.report(closest >= margin - 1e-6,
                            f'{label}: plan stays off the limits (closest {worst} {closest:.4f} '
-                           f'rad, margin {PLANNING_MARGIN})')
+                           f'rad, margin {margin})')
 
     def hold(self, seconds, target, label, settle=5.0):
         """Without commanding anything, let the joints settle for `settle` s of sim time, then watch
-        the near-limit joints for `seconds` more: they must not creep towards their limits."""
+        them for `seconds` more: they must not creep away from `target`."""
         t_end = self.latest[0] + settle
         while self.latest[0] < t_end:
             rclpy.spin_once(self, timeout_sec=0.05)
         t_start, start = self.latest
-        closest = {j: float('inf') for j in LIMIT_AT_ZERO}  # distance inside the limit
+        creep = {j: 0.0 for j in target}
         while self.latest[0] < t_start + seconds:
             rclpy.spin_once(self, timeout_sec=0.05)
             _, pos = self.latest
-            for j, side in LIMIT_AT_ZERO.items():
-                closest[j] = min(closest[j], -side * pos[j])
+            for j in target:
+                creep[j] = max(creep[j], abs(pos[j] - start[j]))
         _, pos = self.latest
-        creep = {j: -side * start[j] - closest[j] for j, side in LIMIT_AT_ZERO.items()}
         worst_creep = max(creep, key=creep.get)
-        self.report(creep[worst_creep] < 1e-4,
-                    f'{label}: held {self.latest[0] - t_start:.1f} s sim time, no creep towards '
-                    f'the limits (worst {worst_creep} {creep[worst_creep]:.2e} rad)')
+        self.report(creep[worst_creep] < 1e-3,
+                    f'{label}: held {self.latest[0] - t_start:.1f} s sim time without creeping '
+                    f'(worst {worst_creep} {creep[worst_creep]:.2e} rad)')
         err = {j: abs(pos[j] - v) for j, v in target.items()}
         worst_err = max(err, key=err.get)
-        # Gazebo's position control settles within ~1e-3 rad; allow half the home-to-margin gap
-        self.report(err[worst_err] < 2.5e-3,
-                    f'{label}: still at home (worst {worst_err} {err[worst_err]:.2e} rad)')
-        worst_limit = min(closest, key=closest.get)
-        return self.report(closest[worst_limit] >= PLANNING_MARGIN,
-                           f'{label}: stayed off the limits (closest {worst_limit} '
-                           f'{closest[worst_limit]:.4f} rad from its limit)')
+        # Gazebo's position control settles within ~1e-3 rad
+        return self.report(err[worst_err] < 2.5e-3,
+                           f'{label}: still at home (worst {worst_err} {err[worst_err]:.2e} rad)')
 
     def check_simultaneous(self, label):
         """Both arms must be moving during an overlapping time window."""
@@ -247,10 +237,10 @@ class Checker(Node):
             moving = [t for t, p in self.samples
                       if max(abs(p[j] - start[j]) for j in joints) > 0.02]
             return (min(moving), max(moving)) if moving else None
-        a, b = window(ARM_A), window(ARM_B)
+        a, b = window(LEFT_ARM), window(RIGHT_ARM)
         ok = a is not None and b is not None and min(a[1], b[1]) - max(a[0], b[0]) > 0.0
         fmt = (lambda w: f'{w[0]:.2f}-{w[1]:.2f} s' if w else 'did not move')
-        return self.report(ok, f'{label}: arms moved together (arm_a {fmt(a)}, arm_b {fmt(b)})')
+        return self.report(ok, f'{label}: arms moved together (left_arm {fmt(a)}, right_arm {fmt(b)})')
 
 
 def main():
@@ -270,30 +260,31 @@ def main():
     try:
         if node.check_joint_states():
             node.check_moveit_state()
-            node.plan_and_execute('both_arms', {**HOME_A, **HOME_B}, 'both_arms: start at home')
-            node.plan_and_execute('arm_a', SMALL_A, 'arm_a: small move')
-            node.plan_and_execute('arm_a', HOME_A, 'arm_a: back to home')
-            node.plan_and_execute('arm_b', SMALL_B, 'arm_b: small move')
-            node.plan_and_execute('arm_b', HOME_B, 'arm_b: back to home')
-            if node.plan_and_execute('both_arms', {**SMALL_A, **SMALL_B},
+            node.plan_and_execute('both_arms', {**HOME_L, **HOME_R}, 'both_arms: start at home')
+            node.plan_and_execute('left_arm', SMALL_L, 'left_arm: small move')
+            node.plan_and_execute('left_arm', HOME_L, 'left_arm: back to home')
+            node.plan_and_execute('right_arm', SMALL_R, 'right_arm: small move')
+            node.plan_and_execute('right_arm', HOME_R, 'right_arm: back to home')
+            if node.plan_and_execute('both_arms', {**SMALL_L, **SMALL_R},
                                      'both_arms: coordinated move', record=True):
                 node.check_simultaneous('both_arms: coordinated move')
-            if node.plan_and_execute('both_arms', {**HOME_A, **HOME_B}, 'both_arms: back to home'):
-                node.hold(args.hold, {**HOME_A, **HOME_B}, 'both_arms: hold home')
-            node.plan_and_execute('both_arms', {**SMALL_A, **SMALL_B},
+            if node.plan_and_execute('both_arms', {**HOME_L, **HOME_R}, 'both_arms: back to home'):
+                node.hold(args.hold, {**HOME_L, **HOME_R}, 'both_arms: hold home')
+            node.plan_and_execute('both_arms', {**SMALL_L, **SMALL_R},
                                   'both_arms: move away after hold')
-            node.plan_and_execute('both_arms', {**HOME_A, **HOME_B},
+            node.plan_and_execute('both_arms', {**HOME_L, **HOME_R},
                                   'both_arms: home after hold')
             if not args.skip_grippers:
-                for grp, joint in (('gripper_a', GRIPPERS[0]), ('gripper_b', GRIPPERS[1])):
-                    node.plan_and_execute(grp, {joint: 0.6}, f'{grp}: open to 0.6 rad')
+                for grp, joint in (('left_gripper', GRIPPERS[0]), ('right_gripper', GRIPPERS[1])):
+                    node.plan_and_execute(grp, {joint: GRIPPER_OPEN}, f'{grp}: open')
                     node.plan_and_execute(grp, {joint: GRIPPER_CLOSED}, f'{grp}: close')
-            # Goals exactly on the limits at 0 (the old all-zero home)
-            node.check_plan_inside_limits('both_arms', {j: 0.0 for j in ARM_A + ARM_B},
-                                          'both_arms: all-zero goal')
+            # Goals exactly on a limit: joint6 (forearm roll) can turn that far without colliding
+            node.check_plan_inside_limits('both_arms', {
+                **HOME_L, **HOME_R, 'l_joint6': URDF_LIMIT, 'r_joint6': -URDF_LIMIT},
+                'both_arms: joint6 goal on the limit')
             if not args.skip_grippers:
-                for grp, joint in (('gripper_a', GRIPPERS[0]), ('gripper_b', GRIPPERS[1])):
-                    node.check_plan_inside_limits(grp, {joint: 0.0}, f'{grp}: goal 0')
+                for grp, joint in (('left_gripper', GRIPPERS[0]), ('right_gripper', GRIPPERS[1])):
+                    node.check_plan_inside_limits(grp, {joint: 0.02}, f'{grp}: goal on the palm')
     finally:
         passed, total = sum(node.results), len(node.results)
         print(f'\n{passed}/{total} checks passed', flush=True)

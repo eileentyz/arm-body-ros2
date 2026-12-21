@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Add the Gazebo ground plane to MoveIt's planning scene.
 
-The body stands on the floor at z = 0 and the hanging arms clear it by only ~2 cm, so
+The body stands on the floor at z = 0 and the hanging arms clear it by only ~5 cm, so
 without this MoveIt happily plans the grippers through the floor that Gazebo collides with.
-Contact between the floor and base_link (which rests on it) is allowed.
+Contact between the floor and body (which rests on it) is allowed.
 """
 import sys
 
@@ -18,7 +18,7 @@ from shape_msgs.msg import SolidPrimitive
 GROUND_ID = 'ground_plane'
 SIZE_XY = 4.0
 THICKNESS = 0.02  # top face at z = 0, like Gazebo's ground plane
-TOUCHING_LINKS = ['base_link']
+TOUCHING_LINKS = ['body']
 
 
 def call(node, client, request, timeout=10.0):

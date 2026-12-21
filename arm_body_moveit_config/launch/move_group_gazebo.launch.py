@@ -1,6 +1,6 @@
 """Attach MoveIt (move_group + RViz) to an already running Gazebo simulation.
 
-Start Gazebo first:   ros2 launch arm_body_description gazebo.launch.py
+Start Gazebo first:   ros2 launch arm_body_v2_description gazebo.launch.py
 Then:                 ros2 launch arm_body_moveit_config move_group_gazebo.launch.py
 
 Starts no robot_state_publisher and no controller_manager: Gazebo's launch owns both.
@@ -27,10 +27,10 @@ def launch_setup(context):
     # Read now: the nodes below start later from an event handler, when the value may have changed
     start_rviz = IfCondition(LaunchConfiguration('rviz')).evaluate(context)
     # Same xacro and arguments Gazebo spawned, so move_group's model matches the simulated robot
-    gazebo_xacro = os.path.join(get_package_share_directory('arm_body_description'),
-                                'urdf', 'arm_body.urdf.xacro')
+    gazebo_xacro = os.path.join(get_package_share_directory('arm_body_v2_description'),
+                                'urdf', 'arm_body_v2.urdf.xacro')
     moveit_config = (
-        MoveItConfigsBuilder('arm_body', package_name='arm_body_moveit_config')
+        MoveItConfigsBuilder('arm_body_v2', package_name='arm_body_moveit_config')
         .robot_description(file_path=gazebo_xacro, mappings={'self_collide': self_collide})
         .trajectory_execution(file_path='config/moveit_controllers.yaml')
         .planning_pipelines(pipelines=['ompl'])

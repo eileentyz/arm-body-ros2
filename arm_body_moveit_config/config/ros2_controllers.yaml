@@ -4,24 +4,24 @@ controller_manager:
 
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
-    arm_a_controller:
+    left_arm_controller:
       type: joint_trajectory_controller/JointTrajectoryController
-    arm_b_controller:
+    right_arm_controller:
       type: joint_trajectory_controller/JointTrajectoryController
-    gripper_a_controller:
+    left_gripper_controller:
       type: joint_trajectory_controller/JointTrajectoryController
-    gripper_b_controller:
+    right_gripper_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
-arm_a_controller:
+left_arm_controller:
   ros__parameters:
     joints:
-      - arm_a_joint1
-      - arm_a_joint2
-      - arm_a_joint3
-      - arm_a_joint4
-      - arm_a_joint5
-      - arm_a_joint6
+      - l_joint1
+      - l_joint2
+      - l_joint3
+      - l_joint4
+      - l_joint5
+      - l_joint6
     command_interfaces:
       - position
     state_interfaces:
@@ -32,15 +32,15 @@ arm_a_controller:
       stopped_velocity_tolerance: 0.05
       goal_time: 0.0
 
-arm_b_controller:
+right_arm_controller:
   ros__parameters:
     joints:
-      - arm_b_joint1
-      - arm_b_joint2
-      - arm_b_joint3
-      - arm_b_joint4
-      - arm_b_joint5
-      - arm_b_joint6
+      - r_joint1
+      - r_joint2
+      - r_joint3
+      - r_joint4
+      - r_joint5
+      - r_joint6
     command_interfaces:
       - position
     state_interfaces:
@@ -51,10 +51,10 @@ arm_b_controller:
       stopped_velocity_tolerance: 0.05
       goal_time: 0.0
 
-gripper_a_controller:
+left_gripper_controller:
   ros__parameters:
     joints:
-      - arm_a_gripper_joint
+      - l_joint7
     command_interfaces:
       - position
     state_interfaces:
@@ -65,10 +65,10 @@ gripper_a_controller:
       stopped_velocity_tolerance: 0.05
       goal_time: 0.0
 
-gripper_b_controller:
+right_gripper_controller:
   ros__parameters:
     joints:
-      - arm_b_gripper_joint
+      - r_joint7
     command_interfaces:
       - position
     state_interfaces:

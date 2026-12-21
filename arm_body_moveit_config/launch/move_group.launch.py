@@ -4,7 +4,7 @@ from moveit_configs_utils.launches import generate_move_group_launch
 
 def generate_launch_description():
     moveit_config = (
-        MoveItConfigsBuilder("arm_body", package_name="arm_body_moveit_config")
+        MoveItConfigsBuilder("arm_body_v2", package_name="arm_body_moveit_config")
         .planning_pipelines(pipelines=["ompl"])
         .to_moveit_configs()
     )

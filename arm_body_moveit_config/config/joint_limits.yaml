@@ -1,76 +1,88 @@
 # Overrides/additions to the URDF joint limits, used by MoveIt's time parameterisation.
 # Velocities match the URDF. The URDF has no acceleration limits, so these are conservative
 # placeholders and still need to be checked against the real Feetech servos.
+#
+# Positions: the v2 URDF allows +-pi on every joint (placeholders: the CAD has no limits).
+# Only the fingers are narrowed here. Joint7 opens towards negative angles and rests on the
+# palm at 0; beyond that it would swing through the palm, which the collision check cannot
+# see because the finger and link6 are adjacent links. +0.02 (~2 mm at the fingertip) leaves
+# room to hold it closed at 0. Narrow the arm joints too once their real range is known.
 default_velocity_scaling_factor: 0.1
 default_acceleration_scaling_factor: 0.1
 
 joint_limits:
-  arm_a_joint1:
+  l_joint1:
     has_velocity_limits: true
-    max_velocity: 7.85
+    max_velocity: 7.87
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_a_joint2:
+  l_joint2:
     has_velocity_limits: true
-    max_velocity: 7.85
+    max_velocity: 7.87
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_a_joint3:
-    has_velocity_limits: true
-    max_velocity: 4.72
-    has_acceleration_limits: true
-    max_acceleration: 3.0
-  arm_a_joint4:
+  l_joint3:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_a_joint5:
+  l_joint4:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_a_joint6:
+  l_joint5:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_a_gripper_joint:
+  l_joint6:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_b_joint1:
-    has_velocity_limits: true
-    max_velocity: 7.85
-    has_acceleration_limits: true
-    max_acceleration: 3.0
-  arm_b_joint2:
-    has_velocity_limits: true
-    max_velocity: 7.85
-    has_acceleration_limits: true
-    max_acceleration: 3.0
-  arm_b_joint3:
+  l_joint7:
+    has_position_limits: true
+    min_position: -1.57
+    max_position: 0.02
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_b_joint4:
+  r_joint1:
+    has_velocity_limits: true
+    max_velocity: 7.87
+    has_acceleration_limits: true
+    max_acceleration: 3.0
+  r_joint2:
+    has_velocity_limits: true
+    max_velocity: 7.87
+    has_acceleration_limits: true
+    max_acceleration: 3.0
+  r_joint3:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_b_joint5:
+  r_joint4:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_b_joint6:
+  r_joint5:
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
     max_acceleration: 3.0
-  arm_b_gripper_joint:
+  r_joint6:
+    has_velocity_limits: true
+    max_velocity: 4.72
+    has_acceleration_limits: true
+    max_acceleration: 3.0
+  r_joint7:
+    has_position_limits: true
+    min_position: -1.57
+    max_position: 0.02
     has_velocity_limits: true
     max_velocity: 4.72
     has_acceleration_limits: true
