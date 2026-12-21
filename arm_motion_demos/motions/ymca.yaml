@@ -1,0 +1,46 @@
+# YMCA: the arms spell Y, M, C, A overhead, seen from the front (the l_ arm is on the viewer's
+# left). Every move between letters takes 2 beats and every letter is held for 2 beats.
+# Poses list joint1..joint6 of an arm, in rad. joint1 = -3 points the arm straight up; from
+# there joint2 tilts it out (-) or in (+), joint4 bends the forearm out (-) or in (+), and
+# joint5 = 1.57 lines the hand up with the forearm.
+name: ymca
+title: YMCA
+description: Both arms spell Y, M, C and A overhead, holding each letter for two beats.
+
+parameters:
+  repetitions: {type: int, default: 2, min: 1, max: 20, help: number of times Y-M-C-A is spelled}
+  # above 60 bpm the arms cannot reach the next letter in 2 beats within the acceleration limits
+  tempo: {type: float, default: 54.0, min: 20.0, max: 60.0, unit: bpm,
+          help: beats per minute at speed 1.0 (4 beats per letter)}
+
+poses:
+  Y: {both_arms: [-3.0, -0.75, 0.0, 0.3, 1.57, 0.0]}     # arms up and out
+  M: {both_arms: [-3.0, -0.4, 0.0, 2.35, 2.9, 0.0]}      # elbows up, forearms down to the middle
+  C:                                                     # open to the viewer's right
+    left_arm: [-3.0, -0.3, 0.0, 1.5, 1.57, 0.0]          # curved over the top
+    right_arm: [-3.0, -1.7, 0.0, 0.7, 1.57, 0.0]         # low, curling up
+  A: {both_arms: [-3.0, 0.25, 0.0, 0.0, 1.57, 0.0]}      # hands almost together overhead
+
+steps:
+  - repeat: repetitions
+    steps:
+      - move: Y
+        # the first time from home, which is further: 3.5 s
+        duration: max(2 * 60 / tempo, 3.5 * (2 - i))
+        label: arms to Y
+      - hold: 2 * 60 / tempo
+        label: "Y ({i}/{repetitions})"
+      - move: M
+        duration: 2 * 60 / tempo
+      - hold: 2 * 60 / tempo
+        label: "M ({i}/{repetitions})"
+      - move: C
+        duration: 2 * 60 / tempo
+      - hold: 2 * 60 / tempo
+        label: "C ({i}/{repetitions})"
+      - move: A
+        duration: 2 * 60 / tempo
+      - hold: 2 * 60 / tempo
+        label: "A ({i}/{repetitions})"
+  - move: home
+    label: back to home

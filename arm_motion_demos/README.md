@@ -7,10 +7,16 @@ Gesture demonstrations for the dual-arm **v2** robot ([`arm_body_v2_description`
 | `wave` | One arm swings out to the side, forearm up, gripper open; the hand sways ~20 cm side to side |
 | `dual_arm` | Both arms forward → raised together → alternating up/down → out to the sides → symmetric flaps |
 | `dance67` | "6-7": forearms forward, palms (grippers) open, hands bobbing up and down in turn; the wrists counter-rotate so the palms stay level |
+| `ymca` | Both arms spell Y, M, C, A overhead (read from the front), each letter held for 2 beats |
+| `chicken_dance` | Beak (grippers snap), wings (elbows flap), tail wiggle (low arms sway together), clap (hands stop ~5 cm short); faster every round |
 
 | Wave | Dual-arm routine (1.5x) | 67 dance |
 |:---:|:---:|:---:|
 | ![Wave](../docs/media/wave.gif) | ![Dual-arm routine](../docs/media/dual_arm.gif) | ![67 dance](../docs/media/dance67.gif) |
+
+| YMCA | Chicken dance (last round, 1.5x) |
+|:---:|:---:|
+| ![YMCA](../docs/media/ymca.gif) | ![Chicken dance](../docs/media/chicken_dance.gif) |
 
 Every gesture starts and ends at the SRDF `home` pose, so gestures can be chained in any order.
 The gestures are YAML files in [`motions/`](motions) (the motion library, see
@@ -37,6 +43,7 @@ ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]" -p wave_a
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[dual_arm]"
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[dance67]" -p dance_tempo:=40.0 -p dance_amplitude:=0.3
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[home, wave, dual_arm, dance67, home]"
+ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[ymca, chicken_dance]"
 ros2 run arm_motion_demos motion_demo --ros-args -p dry_run:=true            # check only, no motion
 ```
 Don't press **Plan & Execute** in RViz while a demo runs: both would command the same

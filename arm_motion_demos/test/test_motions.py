@@ -44,7 +44,12 @@ def gestures(library, home, limits):
         'wave_b': library['wave'].build(home, limits, {'arm': 'right'}),
         'dual_arm': library['dual_arm'].build(home, limits),
         'dance67': library['dance67'].build(home, limits),
+        'ymca': library['ymca'].build(home, limits),
+        'chicken_dance': library['chicken_dance'].build(home, limits),
     }
+
+
+GESTURES = ['wave_a', 'wave_b', 'dual_arm', 'dance67', 'ymca', 'chicken_dance']
 
 
 def dance(library, home, limits, **values):
@@ -92,12 +97,12 @@ def test_limits_come_from_urdf_and_moveit(limits):
 
 
 # --- every gesture ---------------------------------------------------------------
-@pytest.mark.parametrize('name', ['wave_a', 'wave_b', 'dual_arm', 'dance67'])
+@pytest.mark.parametrize('name', GESTURES)
 def test_gesture_respects_limits(gestures, limits, name):
     assert m.validate(gestures[name], limits) == []
 
 
-@pytest.mark.parametrize('name', ['wave_a', 'wave_b', 'dual_arm', 'dance67'])
+@pytest.mark.parametrize('name', GESTURES)
 def test_gesture_starts_and_ends_at_rest_at_home(gestures, home, name):
     motion = gestures[name]
     assert motion.q[0] == pytest.approx(home, abs=1e-12)
@@ -106,7 +111,7 @@ def test_gesture_starts_and_ends_at_rest_at_home(gestures, home, name):
     assert np.abs(vel[:3]).max() < 0.01 and np.abs(vel[-3:]).max() < 0.01
 
 
-@pytest.mark.parametrize('name', ['wave_a', 'wave_b', 'dual_arm', 'dance67'])
+@pytest.mark.parametrize('name', GESTURES)
 def test_gesture_waypoints_are_monotonic_and_end_at_rest(gestures, name):
     t, q, v, a = gestures[name].waypoints()
     assert t[0] == 0.0 and np.all(np.diff(t) > 0) and np.diff(t).max() <= 0.05 + 1e-9
@@ -114,7 +119,7 @@ def test_gesture_waypoints_are_monotonic_and_end_at_rest(gestures, name):
     assert q[-1] == pytest.approx(gestures[name].q[-1])
 
 
-@pytest.mark.parametrize('name', ['wave_a', 'wave_b', 'dual_arm', 'dance67'])
+@pytest.mark.parametrize('name', GESTURES)
 def test_gesture_clears_floor_body_and_other_arm(gestures, urdf, name):
     """Collision-mesh FK every 0.3 s: home itself hangs ~5 cm above the floor."""
     robot = geometry.Robot(urdf, share('arm_body_v2_description'))
@@ -212,6 +217,66 @@ def test_dance_too_fast_is_refused_with_the_limit(library, home, limits):
     assert m.validate(dance(library, home, limits, tempo=max_tempo - 0.01), limits) == []
     with pytest.raises(m.MotionError, match='too fast.*85% allowed.*lower the tempo'):
         dance(library, home, limits, tempo=max_tempo + 0.01)
+
+
+# --- YMCA ------------------------------------------------------------------------
+@pytest.mark.parametrize('tempo', [20.0, 54.0, 60.0])  # the ends of its range, and the default
+def test_ymca_holds_each_letter_for_two_beats_in_order(library, home, limits, tempo):
+    motion = library['ymca'].build(home, limits, {'tempo': tempo, 'repetitions': 2})
+    assert m.validate(motion, limits) == []
+    still = np.abs(motion.velocities()).max(axis=1) < 1e-9
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], still, [0]]).astype(int)))
+    holds = [(a, b) for a, b in zip(edges[::2], edges[1::2]) if (b - a) * m.DT > 0.5]
+    assert len(holds) == 8
+    for a, b in holds:
+        assert (b - a) * m.DT == pytest.approx(2 * 60 / tempo, abs=0.05)
+    labels = [text for _, text in motion.phases if '(' in text]
+    assert labels == [f'{c} ({i}/2)' for i in (1, 2) for c in 'YMCA']
+    poses = [motion.q[(a + b) // 2] for a, b in holds]
+    for k in range(4):
+        assert poses[k] == pytest.approx(poses[k + 4])          # same letter, both rounds
+        assert np.abs(poses[k] - poses[(k + 1) % 4]).max() > 0.5  # a different one follows
+
+
+# --- chicken dance ---------------------------------------------------------------
+PARTS = ('beak', 'wings', 'tail wiggle', 'clap')
+
+
+def test_chicken_dance_parts_get_faster_every_round(library, home, limits):
+    motion = library['chicken_dance'].build(home, limits, {'repetitions': 3, 'speedup': 1.15})
+    labels = [text for _, text in motion.phases if '(' in text]
+    assert labels == [f'{p} ({i}/3)' for i in (1, 2, 3) for p in PARTS]
+    starts = [t for t, text in motion.phases if text.startswith('round')]
+    rounds = np.diff(starts + [motion.phases[-1][0]])
+    assert rounds[:-1] / rounds[1:] == pytest.approx([1.15, 1.15], rel=0.01)
+
+
+def test_chicken_dance_moves(gestures):
+    motion = gestures['chicken_dance']
+
+    def part(label, name):  # the 4 cycles (2 beats each) of round 1, not the move after them
+        start = int(np.argmax(phase_samples(motion, f'{label} (1')))
+        return joint(motion, name)[start:start + int(4 * 2 * 60 / 54.0 / m.DT)]
+    for grip in m.GRIPPERS:  # the beak opens and closes fully
+        q = part('beak', grip)
+        assert q.max() == pytest.approx(0.0, abs=1e-6) and q.min() < -0.3
+    left, right = part('wings', 'l_joint2'), part('wings', 'r_joint2')
+    assert left == pytest.approx(right) and np.ptp(left) > 0.3         # mirrored flaps
+    left, right = part('tail wiggle', 'l_joint2'), part('tail wiggle', 'r_joint2')
+    assert np.corrcoef(left, right)[0, 1] < -0.99                     # same way in space
+
+
+def test_chicken_dance_clap_stops_about_5_cm_short(gestures, urdf):
+    robot = geometry.Robot(urdf, share('arm_body_v2_description'))
+    motion = gestures['chicken_dance']
+    clap = motion.q[phase_samples(motion, 'clap (1')]
+    gaps = [robot.clearances(dict(zip(m.JOINTS, q)))[1] for q in clap[::10]]
+    assert 0.05 <= min(gaps) <= 0.08 and max(gaps) > 0.25
+
+
+def test_chicken_dance_too_fast_is_refused(library, home, limits):
+    with pytest.raises(m.MotionError, match='too fast.*lower the tempo, the speedup'):
+        library['chicken_dance'].build(home, limits, {'repetitions': 10})
 
 
 # --- sequences -------------------------------------------------------------------

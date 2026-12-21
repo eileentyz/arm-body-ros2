@@ -48,7 +48,7 @@ joints:
 dof_pose: {joint1: -0.9, joint2: -0.5, joint3: -0.4, joint4: 0.0, joint5: 0.9,
            joint6: 0.0, gripper: 0.0}
 
-# Motion library: arm_motion_demos' motions/ (wave, dual_arm, dance67) plus every *.yaml
+# Motion library: arm_motion_demos' motions/ (wave, dance67, ymca, ...) plus every *.yaml
 # in these folders (relative to the workspace; a missing folder is fine). The file
 # format is described in arm_motion_demos/README.md ("Adding a motion").
 motions:

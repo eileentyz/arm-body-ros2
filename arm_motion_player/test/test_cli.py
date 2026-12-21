@@ -328,14 +328,14 @@ def played(robot):
 
 def test_menu_lists_the_library_and_no_removed_actions(config):
     text = run(config, FakeRobot(), ['q'])
-    assert '[M] Play a motion: dance67, dual_arm, wave' in text
+    assert '[M] Play a motion: chicken_dance, dance67, dual_arm, wave, ymca' in text
     assert '[A]' not in text and '[T]' not in text and '[C]' not in text
 
 
 def test_play_a_motion_with_defaults(config):
     robot = FakeRobot()
-    text = run(config, robot, ['m', '1', '', 'q'])
-    assert '[1] 67 dance' in text and 'All checks passed' in text
+    text = run(config, robot, ['m', '2', '', 'q'])
+    assert '[2] 67 dance' in text and 'All checks passed' in text
     assert calls(robot, 'check') == [('check', 'dance67')] and played(robot) == ['dance67']
     assert '> 67 dance (repetitions=6 tempo=54.0 amplitude=0.25)' in text
     assert 'Done: back at home, at most 0.012 rad from the plan' in text
@@ -352,7 +352,7 @@ def test_parameters_and_speed_reach_the_motion(config):
 
 def test_the_selected_arm_waves(config):
     robot = FakeRobot()
-    run(config, robot, ['2', 'm', '3', '', 'q'])
+    run(config, robot, ['2', 'm', '4', '', 'q'])
     (_, _, motion), = calls(robot, 'play')
     moved = np.ptp(motion.q, axis=0)
     assert moved[m.INDEX['r_joint2']] > 1.0 and moved[m.INDEX['l_joint2']] == 0.0
@@ -367,7 +367,7 @@ def test_not_at_home_goes_home_first(config):
 
 def test_bad_parameters_or_choice_play_nothing(config):
     robot = FakeRobot()
-    text = run(config, robot, ['m', '1', 'tempo=500', 'm', '9', 'm', 'b', 'q'])
+    text = run(config, robot, ['m', '2', 'tempo=500', 'm', '9', 'm', 'b', 'q'])
     assert 'Not played: dance67 tempo' in text and '"9" is not in the list' in text
     assert not played(robot) and not calls(robot, 'check')
 

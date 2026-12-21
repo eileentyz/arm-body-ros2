@@ -6,7 +6,7 @@ Integration check of motion_demo against a running robot (mock or Gazebo).
 Runs motion_demo as a subprocess for each scenario while recording
 /joint_states itself, so the checks rest on the joint positions the robot
 reports, not on the node's own exit code:
-  - dry run; wave (both arms); dual_arm; dance67; the full sequence
+  - dry run; wave (both arms); dual_arm; dance67; ymca; chicken_dance; a sequence
   - invalid parameters are refused (exit 2) and nothing moves
   - Ctrl-C mid-gesture: the arms stop within the safe limits, then go home
   - a conflicting controller command mid-gesture is detected (exit 1, hold)
@@ -250,6 +250,10 @@ def main():
                          [('l_joint1', 2.5), ('r_joint1', 2.5), ('l_joint2', 1.4)])
             node.gesture('dance67', {'sequence': '[dance67]', **reps},
                          [('l_joint3', 1.4), ('r_joint3', 1.4)])
+            node.gesture('ymca', {'sequence': '[ymca]', **reps},
+                         [('l_joint1', 2.9), ('r_joint1', 2.9), ('l_joint4', 2.3)])
+            node.gesture('chicken_dance', {'sequence': '[chicken_dance]', **reps},
+                         [('l_joint7', 0.3), ('r_joint7', 0.3), ('l_joint2', 1.1)])
             if not (args.quick or args.skip_sequence):
                 node.gesture('sequence', {'sequence': '[home, wave, dual_arm, dance67, home]'},
                              [('l_joint2', 1.3), ('r_joint3', 1.4)])

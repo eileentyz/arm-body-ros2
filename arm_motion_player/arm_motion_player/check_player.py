@@ -385,9 +385,9 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.step(p, '1.0', 30)  # full speed: the gestures were checked at 1.0 before
     c.step(p, '1', 30)    # left arm
     out, _ = c.step(p, 'm', 30)
-    c.report('[1] 67 dance' in out and '[2] Dual-arm routine' in out and '[3] Wave' in out
+    c.report('[2] 67 dance' in out and '[3] Dual-arm routine' in out and '[4] Wave' in out
              and 'tempo=54.0 bpm (10..200)' in out, 'M lists the YAML motion library', out)
-    out, _ = c.step(p, '3', 30)
+    out, _ = c.step(p, 'wave', 30)
     c.report('Parameters (Enter = repetitions=3 arm=left)' in out,
              'wave asks for its parameters with the defaults', out)
     out, qs = c.step(p, '', 300)
@@ -400,7 +400,7 @@ def library_scenario(c: Checker, p: Player) -> None:
 
     c.step(p, '2', 30)  # right arm
     c.step(p, 'm', 30)
-    c.step(p, '3', 30)
+    c.step(p, 'wave', 30)
     out, qs = c.step(p, 'repetitions=1', 300)
     c.report('> Wave (repetitions=1 arm=right)' in out and 'Done: back at home' in out,
              'right arm: wave with repetitions=1 uses the right arm', out)
@@ -408,7 +408,7 @@ def library_scenario(c: Checker, p: Player) -> None:
              f'right wave moved only the right arm: {sorted(moved_joints(qs))}')
 
     c.step(p, 'm', 30)
-    c.step(p, '1', 30)
+    c.step(p, 'dance67', 30)
     out, qs = c.step(p, 'tempo=500', 60)
     c.report('Not played: dance67 tempo' in out and not moved_joints(qs, 0.005),
              'out-of-range parameter refused, nothing moved', out)
@@ -426,7 +426,7 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.within_limits('dual_arm', qs)
     c.at_home('after dual_arm')
     c.step(p, 'm', 30)
-    c.step(p, '1', 30)
+    c.step(p, 'dance67', 30)
     out, qs = c.step(p, 'repetitions=2', 600)
     c.report('> 67 dance (repetitions=2 tempo=54.0 amplitude=0.25)' in out and
              'Done: back at home' in out, 'dance67 with repetitions=2', out)
@@ -435,7 +435,7 @@ def library_scenario(c: Checker, p: Player) -> None:
 
     # S during a motion: it stops and the robot holds away from home
     c.step(p, 'm', 30)
-    c.step(p, '1', 30)
+    c.step(p, 'dance67', 30)
     p.send('')
     c.samples = []
     c.wait(p, 120.0, until=lambda t: '> 67 dance' in t and 'start (' in t)
@@ -445,7 +445,7 @@ def library_scenario(c: Checker, p: Player) -> None:
     c.report(not c.at_home_quiet(), 'robot left away from home by the stop')
     # a motion from away from home: the player returns home first
     c.step(p, 'm', 30)
-    c.step(p, '2', 30)
+    c.step(p, 'dual_arm', 30)
     out, qs = c.step(p, 'repetitions=1', 400)
     c.report('returning home first' in out and 'Done: at home' in out and
              '> Dual-arm routine (repetitions=1)' in out and 'Done: back at home' in out,
