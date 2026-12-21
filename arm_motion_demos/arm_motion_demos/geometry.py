@@ -40,6 +40,14 @@ def _load_stl(path):
                      if line.strip().startswith('vertex')])
 
 
+def _distance(a, b):
+    """Smallest distance between two point sets, as |a|^2 + |b|^2 - 2ab (fast in numpy)."""
+    center = a.mean(axis=0)  # small numbers keep the subtraction exact
+    a, b = a - center, b - center
+    squared = (a ** 2).sum(axis=1)[:, None] + (b ** 2).sum(axis=1) - 2 * a @ b.T
+    return float(np.sqrt(max(0.0, squared.min())))
+
+
 class Robot:
     def __init__(self, urdf_xml, package_dir):
         root = ET.fromstring(urdf_xml)
@@ -76,6 +84,15 @@ class Robot:
                 cache[link] = t
         return cache[link]
 
+    def arm_distance(self, q):
+        """Smallest arm-arm distance in m: the second value of clearances(), but quicker."""
+        cache, arms = {}, {'l_': [], 'r_': []}
+        for link, v in self.points.items():
+            if link[:2] in arms:
+                t = self._world(link, q, cache)
+                arms[link[:2]].append(v @ t[:3, :3].T + t[:3, 3])
+        return _distance(np.vstack(arms['l_']), np.vstack(arms['r_']))
+
     def clearances(self, q):
         """(floor, arm-arm, left-body, right-body) minimum distances in m."""
         cache, world = {}, {}
@@ -88,9 +105,6 @@ class Robot:
             return np.vstack([v for k, v in world.items() if k.startswith(prefix)
                               and not (skip_shoulder and k == f'{prefix}link1')])
 
-        def dist(a, b):
-            return float(np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(-1)).min())
-
         a, b, body = arm('l_'), arm('r_'), world['body']
-        return (float(min(a[:, 2].min(), b[:, 2].min())), dist(a, b),
-                dist(arm('l_', True), body), dist(arm('r_', True), body))
+        return (float(min(a[:, 2].min(), b[:, 2].min())), _distance(a, b),
+                _distance(arm('l_', True), body), _distance(arm('r_', True), body))

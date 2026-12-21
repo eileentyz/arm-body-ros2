@@ -3,6 +3,8 @@
 # Poses list joint1..joint6 of an arm, in rad. joint1 = -3 points the arm straight up; from
 # there joint2 tilts it out (-) or in (+), joint4 bends the forearm out (-) or in (+), and
 # joint5 = 1.57 lines the hand up with the forearm.
+#
+# The arms stay at least 10 cm apart, also between the letters (test_motions.py checks it).
 name: ymca
 title: YMCA
 description: Both arms spell Y, M, C and A overhead, holding each letter for two beats.
@@ -15,11 +17,11 @@ parameters:
 
 poses:
   Y: {both_arms: [-3.0, -0.75, 0.0, 0.3, 1.57, 0.0]}     # arms up and out
-  M: {both_arms: [-3.0, -0.4, 0.0, 2.35, 2.9, 0.0]}      # elbows up, forearms down to the middle
+  M: {both_arms: [-3.0, -0.6, 0.0, 2.35, 2.9, 0.0]}      # elbows up, forearms down to the middle
   C:                                                     # open to the viewer's right
     left_arm: [-3.0, -0.3, 0.0, 1.5, 1.57, 0.0]          # curved over the top
     right_arm: [-3.0, -1.7, 0.0, 0.7, 1.57, 0.0]         # low, curling up
-  A: {both_arms: [-3.0, 0.25, 0.0, 0.0, 1.57, 0.0]}      # hands almost together overhead
+  A: {both_arms: [-3.0, 0.2, 0.0, 0.0, 1.57, 0.0]}       # hands close together overhead
 
 steps:
   - repeat: repetitions

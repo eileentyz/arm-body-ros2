@@ -21,6 +21,9 @@ def test_parameter_text(library):
         'repetitions': 4, 'tempo': 40.0}
     assert mm.parse_values('arm=right, repetitions=2', library['wave']) == {
         'arm': 'right', 'repetitions': 2}
+    assert mm.parse_values('clap=True', library['chicken_dance']) == {'clap': True}
+    with pytest.raises(m.MotionError, match='clap must be true or false'):
+        mm.parse_values('clap=maybe', library['chicken_dance'])
 
 
 @pytest.mark.parametrize('text,match', [

@@ -37,6 +37,8 @@ def parse_values(text: str, spec: ml.MotionSpec) -> Dict[str, Any]:
 def _convert(raw: str, kind: str):
     if kind == 'choice':
         return raw
+    if kind == 'bool':
+        return {'true': True, 'false': False}.get(raw.lower(), raw)
     try:
         number = float(raw)
     except ValueError:
@@ -45,7 +47,7 @@ def _convert(raw: str, kind: str):
 
 
 def _example(spec: ml.MotionSpec) -> str:
-    return ' '.join(f'{p.name}={p.default}' for p in spec.parameters.values()) or '(none)'
+    return ' '.join(f'{p.name}={ml.text(p.default)}' for p in spec.parameters.values()) or '(none)'
 
 
 def arm_values(spec: ml.MotionSpec, arms: Sequence[str]) -> Dict[str, Any]:

@@ -7,7 +7,7 @@ Gesture demonstrations for the dual-arm **v2** robot ([`arm_body_v2_description`
 | `wave` | One arm swings out to the side, forearm up, gripper open; the hand sways ~20 cm side to side |
 | `dance67` | "6-7": forearms forward, palms (grippers) open, hands bobbing up and down in turn; the wrists counter-rotate so the palms stay level |
 | `ymca` | Both arms spell Y, M, C, A overhead (read from the front), each letter held for 2 beats |
-| `chicken_dance` | Beak (grippers snap), wings (elbows flap), tail wiggle (low arms sway together), clap (hands stop ~5 cm short); faster every round |
+| `chicken_dance` | Beak (grippers snap), wings (elbows flap), tail wiggle (low arms sway together), optional clap (`clap: true`, off by default; hands stop ~14 cm apart); faster every round |
 
 | Wave | 67 dance |
 |:---:|:---:|
@@ -40,6 +40,7 @@ ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[wave]" -p wave_a
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[dance67]" -p dance_tempo:=40.0 -p dance_amplitude:=0.3
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[home, wave, dance67, home]"
 ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[ymca, chicken_dance]"
+ros2 run arm_motion_demos motion_demo --ros-args -p "sequence:=[chicken_dance]" -p chicken_clap:=true
 ros2 run arm_motion_demos motion_demo --ros-args -p dry_run:=true            # check only, no motion
 ```
 Don't press **Plan & Execute** in RViz while a demo runs: both would command the same
@@ -78,7 +79,7 @@ steps:
     label: back to home
 ```
 Steps are `move` (to a pose), `oscillate` (sway around the current pose), `hold` and
-`repeat`. Numbers can be expressions of the parameters (`2 * 60 / tempo`). A motion must end
+`repeat`; `when: <true/false parameter>` makes a step optional. Numbers can be expressions of the parameters (`2 * 60 / tempo`). A motion must end
 at home and pass every check above; a file that does not is skipped with the reason (and
 `motion_demo` says so). Run `colcon build` after editing the files in `motions/`.
 

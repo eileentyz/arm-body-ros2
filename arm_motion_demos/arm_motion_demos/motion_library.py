@@ -16,6 +16,7 @@ File format (see motions/*.yaml for complete examples):
       repetitions: {type: int, default: 3, min: 1, max: 20, help: ...}
       tempo: {type: float, default: 54.0, min: 10, max: 200, unit: bpm}
       arm: {type: choice, default: left, choices: [left, right]}
+      clap: {type: bool, default: false}
     poses:                           # home (the SRDF pose) plus these changes
       hand_up:
         "{arm}_arm": [0.0, -1.4, 0.0, -1.6, 1.57, 0.0]   # joint1..joint6
@@ -34,6 +35,7 @@ File format (see motions/*.yaml for complete examples):
       - hold: 0.5                    # s at speed 1.0
       - repeat: repetitions          # {i} = 1, 2, ... in the labels inside
         steps: [...]
+        when: clap                 # optional, on any step: skip it unless this is true
 
 Joints are named in pose and amplitude/phase tables by full joint name
 (l_joint2), by arm (left_arm, right_arm, both_arms: six values for joint1..joint6,
@@ -139,7 +141,7 @@ def _format(text, names: Dict[str, Any], where: str) -> str:
 @dataclass(frozen=True)
 class Parameter:
     name: str
-    kind: str                  # 'int', 'float' or 'choice'
+    kind: str                  # 'int', 'float', 'choice' or 'bool'
     default: Any
     low: Optional[float] = None
     high: Optional[float] = None
@@ -156,6 +158,10 @@ class Parameter:
                 raise m.MotionError(f'{label} must be a whole number in '
                                     f'[{self.low:g}, {self.high:g}], got {value!r}')
             return m.check_int(label, value, int(self.low), int(self.high))
+        if self.kind == 'bool':
+            if not isinstance(value, bool):
+                raise m.MotionError(f'{label} must be true or false, got {value!r}')
+            return value
         if self.kind == 'float':
             return m.check_float(label, value, self.low, self.high)
         if value not in self.choices:
@@ -166,10 +172,17 @@ class Parameter:
     def describe(self) -> str:
         if self.kind == 'choice':
             options = '|'.join(self.choices)
+        elif self.kind == 'bool':
+            options = 'true|false'
         else:
             options = f'{self.low:g}..{self.high:g}'
         unit = f' {self.unit}' if self.unit else ''
-        return f'{self.name}={self.default}{unit} ({options})'
+        return f'{self.name}={text(self.default)}{unit} ({options})'
+
+
+def text(value) -> str:
+    """Return a parameter value as it is typed: true/false in lower case."""
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 def _parameter(name: str, entry, where: str) -> Parameter:
@@ -179,8 +192,8 @@ def _parameter(name: str, entry, where: str) -> Parameter:
     if unknown:
         raise MotionFileError(f'{where}: unknown key(s) {", ".join(sorted(unknown))}')
     kind = entry.get('type')
-    if kind not in ('int', 'float', 'choice'):
-        raise MotionFileError(f'{where}.type must be int, float or choice, got {kind!r}')
+    if kind not in ('int', 'float', 'choice', 'bool'):
+        raise MotionFileError(f'{where}.type must be int, float, choice or bool, got {kind!r}')
     if 'default' not in entry:
         raise MotionFileError(f'{where}: missing "default"')
     if kind == 'choice':
@@ -190,6 +203,8 @@ def _parameter(name: str, entry, where: str) -> Parameter:
             raise MotionFileError(f'{where}.choices must be a list of names')
         p = Parameter(name, kind, entry['default'], choices=tuple(choices),
                       hint=str(entry.get('help', '')))
+    elif kind == 'bool':
+        p = Parameter(name, kind, entry['default'], hint=str(entry.get('help', '')))
     else:
         for key in ('min', 'max'):
             v = entry.get(key)
@@ -292,6 +307,8 @@ class MotionSpec:
 
     def _run(self, steps, b, poses, names, limits, speed, where):
         for k, step in enumerate(steps):
+            if 'when' in step and not names[step['when']]:
+                continue
             here = f'{where}[{k}]'
             label = _format(step['label'], names, f'{here}.label') if 'label' in step else None
             if 'move' in step:
@@ -361,11 +378,15 @@ def _steps(raw, poses, params, where) -> List[dict]:
         if len(kinds) != 1:
             raise MotionFileError(f'{here}: needs exactly one of {", ".join(STEP_KINDS)}')
         kind = kinds[0]
-        allowed = {kind, 'label'} | ({'duration'} if kind == 'move' else set()) | \
+        allowed = {kind, 'label', 'when'} | ({'duration'} if kind == 'move' else set()) | \
             ({'steps'} if kind == 'repeat' else set())
         unknown = set(step) - allowed
         if unknown:
             raise MotionFileError(f'{here}: unknown key(s) {", ".join(sorted(unknown))}')
+        if 'when' in step and (step['when'] not in params or
+                               params[step['when']].kind != 'bool'):
+            raise MotionFileError(f'{here}.when: must name a bool parameter, '
+                                  f'got {step["when"]!r}')
         if kind == 'move' and step['move'] not in poses and step['move'] != 'home':
             known = ', '.join(['home', *poses])
             raise MotionFileError(f'{here}.move: unknown pose {step["move"]!r} '

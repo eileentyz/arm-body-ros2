@@ -39,6 +39,7 @@ class MotionDemo(Node):
         self.declare_parameter('wave_arm', 'left')
         self.declare_parameter('dance_tempo', 54.0)     # beats/min, sim time
         self.declare_parameter('dance_amplitude', 0.25)  # rad of forearm tilt
+        self.declare_parameter('chicken_clap', False)   # add the clap to the chicken dance
         self.declare_parameter('collision_check', True)
         self.declare_parameter('dry_run', False)
         self.declare_parameter('tracking_tolerance', 0.2)  # rad, plan vs /joint_states
@@ -56,7 +57,8 @@ class MotionDemo(Node):
         # the original parameter names, mapped onto the motions' own parameters
         values = {'wave': {'arm': self.param('wave_arm')},
                   'dance67': {'tempo': self.param('dance_tempo'),
-                              'amplitude': self.param('dance_amplitude')}}
+                              'amplitude': self.param('dance_amplitude')},
+                  'chicken_dance': {'clap': self.param('chicken_clap')}}
         common = {'repetitions': self.param('repetitions')} if self.param('repetitions') else {}
         names = list(self.param('sequence'))
         folders = [ml.builtin_folder()] + [Path(f) for f in self.param('motion_folders') if f]

@@ -131,7 +131,7 @@ def test_a_file_breaking_the_limits_is_skipped_with_the_reason(tmp_path, home, l
     (lambda s: s.replace('title: Nod', 'colour: red'), 'unknown key.*colour'),
     (lambda s: s.replace('name: nod', 'name: home'), 'reserved'),
     (lambda s: s.replace('name: nod', 'name: no-d'), 'letters, digits'),
-    (lambda s: s.replace('type: int', 'type: integer'), 'type must be int, float or choice'),
+    (lambda s: s.replace('type: int', 'type: integer'), 'type must be int, float, choice or bool'),
     (lambda s: s.replace('default: 2,', 'default: 9,'), 'default is invalid'),
     (lambda s: s.replace('min: 1, max: 5', 'min: 5, max: 1'), 'min is above max'),
     (lambda s: s.replace('min: 1, max: 5', 'min: 1.5, max: 5'), 'whole numbers'),
@@ -215,3 +215,28 @@ def test_gripper_groups(tmp_path, home, limits):
     q = ml.load_motion(write(tmp_path, text, 'grip.yaml')).build(home, limits).q
     assert q[:, m.INDEX['l_joint7']].min() == pytest.approx(-0.5)
     assert q[:, m.INDEX['r_joint7']].min() == pytest.approx(-0.4)
+
+
+def test_optional_steps(tmp_path, home, limits):
+    text = """
+name: maybe
+parameters:
+  extra: {type: bool, default: false}
+poses:
+  up: {both_arms: [-0.5, 0, 0, 0, 0, 0]}
+steps:
+  - {move: up, label: always}
+  - {hold: 1.0, label: extra, when: extra}
+  - move: home
+"""
+    path = tmp_path / 'maybe.yaml'
+    path.write_text(text)
+    spec = ml.load_motion(path)
+    assert spec.parameters['extra'].describe() == 'extra=false (true|false)'
+    assert [t for _, t in spec.build(home, limits).phases] == ['always']
+    assert [t for _, t in spec.build(home, limits, {'extra': True}).phases] == ['always', 'extra']
+    with pytest.raises(m.MotionError, match='must be true or false'):
+        spec.resolve({'extra': 1})
+    path.write_text(text.replace('when: extra', 'when: up'))
+    with pytest.raises(m.MotionError, match='when: must name a bool parameter'):
+        ml.load_motion(path)

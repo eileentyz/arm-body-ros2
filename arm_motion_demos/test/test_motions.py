@@ -45,10 +45,11 @@ def gestures(library, home, limits):
         'dance67': library['dance67'].build(home, limits),
         'ymca': library['ymca'].build(home, limits),
         'chicken_dance': library['chicken_dance'].build(home, limits),
+        'chicken_clap': library['chicken_dance'].build(home, limits, {'clap': True}),
     }
 
 
-GESTURES = ['wave_a', 'wave_b', 'dance67', 'ymca', 'chicken_dance']
+GESTURES = ['wave_a', 'wave_b', 'dance67', 'ymca', 'chicken_dance', 'chicken_clap']
 
 
 def dance(library, home, limits, **values):
@@ -130,6 +131,17 @@ def test_gesture_clears_floor_body_and_other_arm(gestures, urdf, name):
     assert floor >= 0.015, f'floor clearance {floor:.3f} m'
     assert arms >= 0.05, f'arm-arm distance {arms:.3f} m'
     assert min(a_body, b_body) >= 0.02, f'arm-body distance {a_body:.3f}/{b_body:.3f} m'
+
+
+@pytest.mark.parametrize('name', ['ymca', 'chicken_dance', 'chicken_clap'])
+def test_dances_keep_the_arms_10_cm_apart(gestures, urdf, name):
+    """Every 0.1 s, so also on the way between the poses; hands included."""
+    robot = geometry.Robot(urdf, share('arm_body_v2_description'))
+    motion = gestures[name]
+    arms = min(robot.arm_distance(dict(zip(m.JOINTS, q))) for q in motion.q[::10])
+    middle = dict(zip(m.JOINTS, motion.q[len(motion.q) // 2]))
+    assert robot.arm_distance(middle) == pytest.approx(robot.clearances(middle)[1])
+    assert arms >= 0.10, f'arm-arm distance {arms:.3f} m'
 
 
 # --- wave ------------------------------------------------------------------------
@@ -224,7 +236,8 @@ PARTS = ('beak', 'wings', 'tail wiggle', 'clap')
 
 
 def test_chicken_dance_parts_get_faster_every_round(library, home, limits):
-    motion = library['chicken_dance'].build(home, limits, {'repetitions': 3, 'speedup': 1.15})
+    values = {'repetitions': 3, 'speedup': 1.15, 'clap': True}
+    motion = library['chicken_dance'].build(home, limits, values)
     labels = [text for _, text in motion.phases if '(' in text]
     assert labels == [f'{p} ({i}/3)' for i in (1, 2, 3) for p in PARTS]
     starts = [t for t, text in motion.phases if text.startswith('round')]
@@ -235,9 +248,9 @@ def test_chicken_dance_parts_get_faster_every_round(library, home, limits):
 def test_chicken_dance_moves(gestures):
     motion = gestures['chicken_dance']
 
-    def part(label, name):  # the 4 cycles (2 beats each) of round 1, not the move after them
+    def part(label, name):  # the 3 cycles (2 beats each) of round 1, not the move after them
         start = int(np.argmax(phase_samples(motion, f'{label} (1')))
-        return joint(motion, name)[start:start + int(4 * 2 * 60 / 54.0 / m.DT)]
+        return joint(motion, name)[start:start + int(3 * 2 * 60 / 54.0 / m.DT)]
     for grip in m.GRIPPERS:  # the beak opens and closes fully
         q = part('beak', grip)
         assert q.max() == pytest.approx(0.0, abs=1e-6) and q.min() < -0.3
@@ -247,12 +260,23 @@ def test_chicken_dance_moves(gestures):
     assert np.corrcoef(left, right)[0, 1] < -0.99                     # same way in space
 
 
-def test_chicken_dance_clap_stops_about_5_cm_short(gestures, urdf):
+def test_chicken_dance_clap_is_optional_and_off_by_default(gestures):
+    def parts(name):
+        return [text for _, text in gestures[name].phases if '(1/' in text]
+    assert parts('chicken_dance') == [f'{p} (1/2)' for p in PARTS[:3]]
+    assert parts('chicken_clap') == [f'{p} (1/2)' for p in PARTS]
+
+
+def test_chicken_dance_lasts_45_to_60_s(gestures):
+    assert 45 <= gestures['chicken_dance'].duration <= 60
+
+
+def test_chicken_dance_clap_brings_the_hands_together_and_apart(gestures, urdf):
     robot = geometry.Robot(urdf, share('arm_body_v2_description'))
-    motion = gestures['chicken_dance']
+    motion = gestures['chicken_clap']
     clap = motion.q[phase_samples(motion, 'clap (1')]
-    gaps = [robot.clearances(dict(zip(m.JOINTS, q)))[1] for q in clap[::10]]
-    assert 0.05 <= min(gaps) <= 0.08 and max(gaps) > 0.25
+    gaps = [robot.arm_distance(dict(zip(m.JOINTS, q))) for q in clap[::10]]
+    assert 0.10 <= min(gaps) <= 0.16 and max(gaps) > 0.25
 
 
 def test_chicken_dance_too_fast_is_refused(library, home, limits):

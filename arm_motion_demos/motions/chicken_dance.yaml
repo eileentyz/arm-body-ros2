@@ -1,19 +1,23 @@
-# Chicken dance: beak, wings, tail wiggle, clap; every round is faster than the one before.
+# Chicken dance: beak, wings, tail wiggle (and clap, if switched on); every round is faster
+# than the one before.
 # Round i runs at tempo * speedup ** (i - 1). One snap, flap, sway or clap takes 2 beats, a
-# change of part 3 beats. Each part has 3 cycles plus the one that ramps it in and out.
+# change of part 3 beats. Each part has 2 cycles plus the one that ramps it in and out.
 #
 # Two shapes of oscillation: with phase pi / 2 a joint swings from its pose to one side only
 # and back (by 2 x the amplitude), without it the joint swings to both sides of its pose.
+#
+# The arms stay at least 10 cm apart, also with the clap (test_motions.py checks it).
 name: chicken_dance
 title: Chicken dance
-description: Beak, wings, tail wiggle and clap, faster every round.
+description: Beak, wings and tail wiggle (clap=true adds a clap), faster every round.
 
 parameters:
-  repetitions: {type: int, default: 3, min: 1, max: 10, help: number of rounds}
+  repetitions: {type: int, default: 2, min: 1, max: 10, help: number of rounds}
   tempo: {type: float, default: 54.0, min: 20.0, max: 70.0, unit: bpm,
           help: beats per minute of the first round (two beats per snap/flap/sway/clap)}
   speedup: {type: float, default: 1.15, min: 1.01, max: 1.5,
             help: how much faster each round is than the one before}
+  clap: {type: bool, default: false, help: end every round with the clap}
 
 poses:
   beak: {both_arms: [-0.35, 0.0, -1.22, 0.0, 1.57, 0.0]}    # forearms forward, grippers closed
@@ -31,7 +35,7 @@ steps:
           amplitude: {left_gripper: 0.18, right_gripper: 0.18}     # opens to -0.36 and closes
           phase: {left_gripper: pi / 2, right_gripper: pi / 2}
           period: 2 * 60 / (tempo * speedup ** (i - 1))
-          cycles: 3
+          cycles: 2
           max_acceleration: 0.85
           too_fast: lower the tempo, the speedup or the repetitions
         label: "beak ({i}/{repetitions})"
@@ -41,7 +45,7 @@ steps:
           # the elbows go up and down; joint4 turns back so the forearms keep their angle
           amplitude: {l_joint2: 0.18, r_joint2: 0.18, l_joint4: -0.18, r_joint4: -0.18}
           period: 2 * 60 / (tempo * speedup ** (i - 1))
-          cycles: 3
+          cycles: 2
           max_acceleration: 0.85
           too_fast: lower the tempo, the speedup or the repetitions
         label: "wings ({i}/{repetitions})"
@@ -51,18 +55,20 @@ steps:
           # joint2 is mirrored between the arms: opposite signs sway both to the same side
           amplitude: {l_joint2: 0.18, r_joint2: -0.18}
           period: 2 * 60 / (tempo * speedup ** (i - 1))
-          cycles: 3
+          cycles: 2
           max_acceleration: 0.85
           too_fast: lower the tempo, the speedup or the repetitions
         label: "tail wiggle ({i}/{repetitions})"
       - move: clap
+        when: clap
         duration: 3 * 60 / (tempo * speedup ** (i - 1))
-      - oscillate:
-          # the hands come in by 0.36 rad and stop about 5 cm short of touching
-          amplitude: {l_joint2: -0.18, r_joint2: -0.18}
+      - when: clap
+        oscillate:
+          # the hands come in by 0.28 rad and stop about 14 cm apart
+          amplitude: {l_joint2: -0.14, r_joint2: -0.14}
           phase: {l_joint2: pi / 2, r_joint2: pi / 2}
           period: 2 * 60 / (tempo * speedup ** (i - 1))
-          cycles: 3
+          cycles: 2
           max_acceleration: 0.85
           too_fast: lower the tempo, the speedup or the repetitions
         label: "clap ({i}/{repetitions})"

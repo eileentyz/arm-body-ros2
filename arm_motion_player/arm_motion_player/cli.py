@@ -303,7 +303,7 @@ class App:
         spec = self.library[name]
         values: Dict[str, Any] = {}
         if spec.parameters:
-            defaults = ' '.join(f'{p.name}={p.default}' for p in spec.parameters.values())
+            defaults = ' '.join(f'{p.name}={ml.text(p.default)}' for p in spec.parameters.values())
             text = self.ask(f'Parameters (Enter = {defaults}): ')
             try:
                 values = mm.parse_values(text, spec)
@@ -329,7 +329,7 @@ class App:
                                 lambda: self.robot.go_home(self.speed,
                                                            should_stop=self.should_stop)):
                 return False
-        shown = ' '.join(f'{p}={v}' for p, v in spec.resolve(values).items())
+        shown = ' '.join(f'{p}={ml.text(v)}' for p, v in spec.resolve(values).items())
         return self.attempt(f'{spec.title} ({shown or "no parameters"})',
                             lambda: self._play(name, motion))
 
