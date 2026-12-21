@@ -2,7 +2,8 @@
 <robot name="arm_body_v2" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <!-- Generated from Fusion design "Body + Arm v8". Units: metres, kilograms. -->
   <!-- Masses: printed parts PETG 15% infill (0.33 x 1.27 g/cm3), 2020 extrusions aluminium 6061,
-       servos 74.5 g (STS3250). Inertias from Fusion geometry, rescaled to these materials. -->
+       servos for joints 1-2 STS3250 74.5 g, joints 3-7 STS3215 55 g (same case size).
+       Inertias from Fusion geometry, rescaled to these materials. -->
 
   <!-- Joint limits (rad). Fusion has no limits set, so these default to the full servo travel
        around the rest pose. Tighten them to the real mechanical range. -->
@@ -34,8 +35,11 @@
   <xacro:property name="r_joint6_upper" value="3.1416"/>
   <xacro:property name="r_joint7_lower" value="-3.1416"/>
   <xacro:property name="r_joint7_upper" value="3.1416"/>
-  <xacro:property name="servo_effort" value="4.9"/>    <!-- STS3250 stall torque, N*m -->
-  <xacro:property name="servo_velocity" value="7.85"/> <!-- rad/s -->
+  <!-- Servos: joints 1-2 of each arm are STS3250, joints 3-7 are STS3215 (both 12 V). -->
+  <xacro:property name="sts3250_effort" value="4.9"/>    <!-- STS3250 stall torque 50 kgf*cm, N*m -->
+  <xacro:property name="sts3250_velocity" value="7.87"/> <!-- 0.133 s/60 deg no-load, rad/s -->
+  <xacro:property name="sts3215_effort" value="2.94"/>   <!-- STS3215 stall torque 30 kgf*cm, N*m -->
+  <xacro:property name="sts3215_velocity" value="4.72"/> <!-- 0.222 s/60 deg no-load, rad/s -->
 
   <material name="petg_orange"><color rgba="0.95 0.45 0.10 1"/></material>
   <material name="aluminium"><color rgba="0.75 0.76 0.78 1"/></material>
@@ -79,9 +83,9 @@
   </link>
   <link name="l_link2">
     <inertial>
-      <origin xyz="0.016458 -0.000128 -0.103893" rpy="0 0 0"/>
-      <mass value="0.117687"/>
-      <inertia ixx="2.1309e-04" ixy="-7.7217e-09" ixz="1.6375e-07" iyy="2.1412e-04" iyz="-5.5021e-07" izz="2.6510e-05"/>
+      <origin xyz="0.01646 -9.3e-05 -0.099024" rpy="0 0 0"/>
+      <mass value="0.098187"/>
+      <inertia ixx="1.9395e-04" ixy="-7.6919e-09" ixz="1.6825e-07" iyy="1.9580e-04" iyz="-4.1254e-07" izz="2.3773e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.0207 0.251579 -0.654271" rpy="0 0 0"/>
@@ -95,9 +99,9 @@
   </link>
   <link name="l_link3">
     <inertial>
-      <origin xyz="-0.000466 0.016619 -0.045924" rpy="0 0 0"/>
-      <mass value="0.096732"/>
-      <inertia ixx="3.9452e-05" ixy="-2.8700e-09" ixz="-7.1137e-07" iyy="4.0408e-05" iyz="-3.1641e-11" izz="1.9824e-05"/>
+      <origin xyz="-0.000386 0.016618 -0.044287" rpy="0 0 0"/>
+      <mass value="0.077232"/>
+      <inertia ixx="3.4154e-05" ixy="-2.9115e-09" ixz="-6.2422e-07" iyy="3.4285e-05" iyz="-9.3681e-10" izz="1.7086e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.03715 0.2691 -0.513071" rpy="0 0 0"/>
@@ -111,9 +115,9 @@
   </link>
   <link name="l_link4">
     <inertial>
-      <origin xyz="-0.016661 0.00042 -0.103842" rpy="0 0 0"/>
-      <mass value="0.117687"/>
-      <inertia ixx="2.1318e-04" ixy="-2.8284e-08" ixz="2.9890e-06" iyy="2.1426e-04" iyz="1.2039e-06" izz="2.6576e-05"/>
+      <origin xyz="-0.016772 0.000386 -0.098973" rpy="0 0 0"/>
+      <mass value="0.098187"/>
+      <inertia ixx="1.9404e-04" ixy="-2.6025e-08" ixz="2.6675e-06" iyy="1.9594e-04" iyz="1.1422e-06" izz="2.3832e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.05325 0.252475 -0.447872" rpy="0 0 0"/>
@@ -127,9 +131,9 @@
   </link>
   <link name="l_link5">
     <inertial>
-      <origin xyz="0.048189 -0.017124 0.015363" rpy="0 0 0"/>
-      <mass value="0.098560"/>
-      <inertia ixx="3.0343e-05" ixy="2.2154e-07" ixz="-6.9574e-06" iyy="4.4400e-05" iyz="6.0241e-08" izz="3.5331e-05"/>
+      <origin xyz="0.047044 -0.017106 0.014776" rpy="0 0 0"/>
+      <mass value="0.079060"/>
+      <inertia ixx="2.5934e-05" ixy="2.1310e-07" ixz="-6.7260e-06" iyy="3.8645e-05" iyz="5.5917e-08" izz="3.2071e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.03715 0.235 -0.306724" rpy="0 0 0"/>
@@ -143,9 +147,9 @@
   </link>
   <link name="l_link6">
     <inertial>
-      <origin xyz="0.026941 0.000093 -0.003054" rpy="0 0 0"/>
-      <mass value="0.093425"/>
-      <inertia ixx="2.8329e-05" ixy="2.3020e-07" ixz="2.9458e-06" iyy="3.9335e-05" iyz="-2.2407e-07" izz="2.9675e-05"/>
+      <origin xyz="0.027525 3.4e-05 -0.003915" rpy="0 0 0"/>
+      <mass value="0.073925"/>
+      <inertia ixx="2.2972e-05" ixy="2.1792e-07" ixz="2.7676e-06" iyy="3.4681e-05" iyz="-2.4305e-07" izz="2.6817e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.1072 0.252199 -0.311674" rpy="0 0 0"/>
@@ -191,9 +195,9 @@
   </link>
   <link name="r_link2">
     <inertial>
-      <origin xyz="0.016458 0.000128 -0.103893" rpy="0 0 0"/>
-      <mass value="0.117687"/>
-      <inertia ixx="2.1311e-04" ixy="5.5031e-09" ixz="1.6373e-07" iyy="2.1412e-04" iyz="5.1736e-07" izz="2.6533e-05"/>
+      <origin xyz="0.01646 9.3e-05 -0.099024" rpy="0 0 0"/>
+      <mass value="0.098187"/>
+      <inertia ixx="1.9397e-04" ixy="5.4733e-09" ixz="1.6823e-07" iyy="1.9580e-04" iyz="3.7964e-07" izz="2.3796e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.0207 -0.12112 -0.654271" rpy="0 0 0"/>
@@ -207,9 +211,9 @@
   </link>
   <link name="r_link3">
     <inertial>
-      <origin xyz="-0.000466 0.01748 -0.045924" rpy="0 0 0"/>
-      <mass value="0.096732"/>
-      <inertia ixx="3.9474e-05" ixy="6.8019e-10" ixz="-7.1137e-07" iyy="4.0408e-05" iyz="-2.7854e-08" izz="1.9847e-05"/>
+      <origin xyz="-0.000386 0.017481 -0.044287" rpy="0 0 0"/>
+      <mass value="0.077232"/>
+      <inertia ixx="3.4176e-05" ixy="7.2108e-10" ixz="-6.2422e-07" iyy="3.4285e-05" iyz="-2.6962e-08" izz="1.7109e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.03715 -0.104542 -0.513071" rpy="0 0 0"/>
@@ -223,9 +227,9 @@
   </link>
   <link name="r_link4">
     <inertial>
-      <origin xyz="-0.016661 -0.00042 -0.103842" rpy="0 0 0"/>
-      <mass value="0.117687"/>
-      <inertia ixx="2.1320e-04" ixy="2.6099e-08" ixz="2.9890e-06" iyy="2.1426e-04" iyz="-1.2244e-06" izz="2.6598e-05"/>
+      <origin xyz="-0.016772 -0.000386 -0.098973" rpy="0 0 0"/>
+      <mass value="0.098187"/>
+      <inertia ixx="1.9406e-04" ixy="2.3841e-08" ixz="2.6675e-06" iyy="1.9594e-04" iyz="-1.1627e-06" izz="2.3854e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.05325 -0.122016 -0.447872" rpy="0 0 0"/>
@@ -239,9 +243,9 @@
   </link>
   <link name="r_link5">
     <inertial>
-      <origin xyz="0.048189 0.017123 0.015363" rpy="0 0 0"/>
-      <mass value="0.098560"/>
-      <inertia ixx="3.0366e-05" ixy="-2.2652e-07" ixz="-6.9576e-06" iyy="4.4400e-05" iyz="-7.9431e-08" izz="3.5354e-05"/>
+      <origin xyz="0.047044 0.017105 0.014776" rpy="0 0 0"/>
+      <mass value="0.079060"/>
+      <inertia ixx="2.5957e-05" ixy="-2.1807e-07" ixz="-6.7262e-06" iyy="3.8645e-05" iyz="-7.5101e-08" izz="3.2094e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.03715 -0.104542 -0.306724" rpy="0 0 0"/>
@@ -255,9 +259,9 @@
   </link>
   <link name="r_link6">
     <inertial>
-      <origin xyz="0.026941 -0.000093 -0.003054" rpy="0 0 0"/>
-      <mass value="0.093425"/>
-      <inertia ixx="2.8352e-05" ixy="-2.3820e-07" ixz="2.9458e-06" iyy="3.9335e-05" iyz="2.0565e-07" izz="2.9697e-05"/>
+      <origin xyz="0.027525 -3.4e-05 -0.003915" rpy="0 0 0"/>
+      <mass value="0.073925"/>
+      <inertia ixx="2.2995e-05" ixy="-2.2592e-07" ixz="2.7676e-06" iyy="3.4681e-05" iyz="2.2463e-07" izz="2.6839e-05"/>
     </inertial>
     <visual>
       <origin xyz="-0.1072 -0.12174 -0.311674" rpy="0 0 0"/>
@@ -290,7 +294,7 @@
     <child link="l_link1"/>
     <origin xyz="0.0382 -0.234279 0.719471" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${l_joint1_lower}" upper="${l_joint1_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint1_lower}" upper="${l_joint1_upper}" effort="${sts3250_effort}" velocity="${sts3250_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="l_joint2" type="revolute">
@@ -298,7 +302,7 @@
     <child link="l_link2"/>
     <origin xyz="-0.0175 -0.0173 -0.0652" rpy="0 0 0"/>
     <axis xyz="1 0 0"/>
-    <limit lower="${l_joint2_lower}" upper="${l_joint2_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint2_lower}" upper="${l_joint2_upper}" effort="${sts3250_effort}" velocity="${sts3250_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="l_joint3" type="revolute">
@@ -306,7 +310,7 @@
     <child link="l_link3"/>
     <origin xyz="0.01645 -0.017521 -0.1412" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${l_joint3_lower}" upper="${l_joint3_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint3_lower}" upper="${l_joint3_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="l_joint4" type="revolute">
@@ -314,7 +318,7 @@
     <child link="l_link4"/>
     <origin xyz="0.0161 0.016625 -0.0652" rpy="0 0 0"/>
     <axis xyz="1 0 0"/>
-    <limit lower="${l_joint4_lower}" upper="${l_joint4_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint4_lower}" upper="${l_joint4_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="l_joint5" type="revolute">
@@ -322,7 +326,7 @@
     <child link="l_link5"/>
     <origin xyz="-0.0161 0.017475 -0.141147" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${l_joint5_lower}" upper="${l_joint5_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint5_lower}" upper="${l_joint5_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="l_joint6" type="revolute">
@@ -330,7 +334,7 @@
     <child link="l_link6"/>
     <origin xyz="0.07005 -0.017198 0.00495" rpy="0 0 0"/>
     <axis xyz="1 0 0"/>
-    <limit lower="${l_joint6_lower}" upper="${l_joint6_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint6_lower}" upper="${l_joint6_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="l_joint7" type="revolute">
@@ -338,7 +342,7 @@
     <child link="l_finger"/>
     <origin xyz="0.024725 -0.0169 0.013" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${l_joint7_lower}" upper="${l_joint7_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${l_joint7_lower}" upper="${l_joint7_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint1" type="revolute">
@@ -346,7 +350,7 @@
     <child link="r_link1"/>
     <origin xyz="0.0382 0.103821 0.719471" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${r_joint1_lower}" upper="${r_joint1_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint1_lower}" upper="${r_joint1_upper}" effort="${sts3250_effort}" velocity="${sts3250_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint2" type="revolute">
@@ -354,7 +358,7 @@
     <child link="r_link2"/>
     <origin xyz="-0.0175 0.0173 -0.0652" rpy="0 0 0"/>
     <axis xyz="-1 0 0"/>
-    <limit lower="${r_joint2_lower}" upper="${r_joint2_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint2_lower}" upper="${r_joint2_upper}" effort="${sts3250_effort}" velocity="${sts3250_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint3" type="revolute">
@@ -362,7 +366,7 @@
     <child link="r_link3"/>
     <origin xyz="0.01645 -0.016579 -0.1412" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${r_joint3_lower}" upper="${r_joint3_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint3_lower}" upper="${r_joint3_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint4" type="revolute">
@@ -370,7 +374,7 @@
     <child link="r_link4"/>
     <origin xyz="0.0161 0.017475 -0.0652" rpy="0 0 0"/>
     <axis xyz="-1 0 0"/>
-    <limit lower="${r_joint4_lower}" upper="${r_joint4_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint4_lower}" upper="${r_joint4_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint5" type="revolute">
@@ -378,7 +382,7 @@
     <child link="r_link5"/>
     <origin xyz="-0.0161 -0.017475 -0.141147" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${r_joint5_lower}" upper="${r_joint5_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint5_lower}" upper="${r_joint5_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint6" type="revolute">
@@ -386,7 +390,7 @@
     <child link="r_link6"/>
     <origin xyz="0.07005 0.017198 0.00495" rpy="0 0 0"/>
     <axis xyz="-1 0 0"/>
-    <limit lower="${r_joint6_lower}" upper="${r_joint6_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint6_lower}" upper="${r_joint6_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
   <joint name="r_joint7" type="revolute">
@@ -394,7 +398,7 @@
     <child link="r_finger"/>
     <origin xyz="0.024725 0.0169 0.013" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit lower="${r_joint7_lower}" upper="${r_joint7_upper}" effort="${servo_effort}" velocity="${servo_velocity}"/>
+    <limit lower="${r_joint7_lower}" upper="${r_joint7_upper}" effort="${sts3215_effort}" velocity="${sts3215_velocity}"/>
     <dynamics damping="0.1" friction="0.05"/>
   </joint>
 </robot>
