@@ -82,4 +82,3 @@ at home and pass every check above; a file that does not is skipped with the rea
 Joint directions on v2 (same values on both arms = mirror image): joint1 − raises the arm forward,
 joint2 − lifts it out to the side, joint3 − bends the elbow forward, joint4 − bends the forearm
 outward/up, joint5 +1.57 lines the hand up with the forearm, joint7 − opens the gripper.
-Motion files written for v1 need new poses: v2's joints turn about different axes.

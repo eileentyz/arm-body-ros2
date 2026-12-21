@@ -1,8 +1,7 @@
 # arm_body_moveit_config
 
 MoveIt 2 configuration for the dual-arm **v2** robot ([`arm_body_v2_description`](../v2/README.md), Fusion
-"Body + Arm v8"). ROS 2 Jazzy, MoveIt 2.12. The configuration for the v1 robot is in the git history
-(commit `b179ce9`).
+"Body + Arm v8"). ROS 2 Jazzy, MoveIt 2.12.
 
 ## Run
 ```bash
